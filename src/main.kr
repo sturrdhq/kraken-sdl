@@ -1,0 +1,14 @@
+import "sdl"
+import { Color, Rect } from "sdl"
+
+fn main() fails str {
+    let mut ren = try sdl.software_renderer(160, 100)
+    ren.clear(Color.rgb(6u8, 34u8, 43u8))
+    ren.fill_rect(Rect.new(20.0f32, 20.0f32, 60.0f32, 60.0f32), Color.rgb(255u8, 91u8, 58u8))
+    ren.fill_rect(Rect.new(90.0f32, 20.0f32, 50.0f32, 60.0f32), Color.rgb(255u8, 210u8, 63u8))
+    ren.present()
+    let px = try ren.read_rgba()
+    print(
+        f"kraken-sdl demo ok: SDL {sdl.version()} on {sdl.platform()} ({sdl.cpu_count()} cores, rendered {px.width}x{px.height})",
+    )
+}

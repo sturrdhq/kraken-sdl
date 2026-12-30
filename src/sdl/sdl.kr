@@ -1,0 +1,1184 @@
+import "std/c"
+
+extern "C" from "sdl_shim.h" {
+    struct ksdl_window
+    struct ksdl_renderer
+    struct ksdl_texture
+    struct ksdl_surface
+    struct ksdl_audio_stream
+
+    struct ksdl_event {
+        kind: i32
+        raw_type: u32
+        window_id: u32
+        keycode: i32
+        scancode: i32
+        keymod: u16
+        repeat: bool
+        button: i32
+        clicks: i32
+        x: f32
+        y: f32
+        dx: f32
+        dy: f32
+        w: i32
+        h: i32
+        device_id: u32
+        axis: i32
+        value: i32
+        user_code: i32
+        text: [u8; 256]
+    }
+
+    struct ksdl_display_info {
+        id: u32
+        width: i32
+        height: i32
+        refresh_rate: f32
+        scale: f32
+        name: [u8; 128]
+    }
+
+    fn ksdl_init_video() -> bool
+    fn ksdl_init_audio() -> bool
+    fn ksdl_init_gamepad() -> bool
+    fn ksdl_quit()
+    fn ksdl_set_hint(name: *u8, value: *u8) -> bool
+    fn ksdl_get_error() -> *u8
+    fn ksdl_version() -> i32
+    fn ksdl_platform() -> *u8
+    fn ksdl_cpu_count() -> i32
+    fn ksdl_ram_mb() -> i32
+    fn ksdl_video_driver_count() -> i32
+    fn ksdl_video_driver_name(index: i32) -> *u8
+    fn ksdl_ticks_ms() -> u64
+    fn ksdl_ticks_ns() -> u64
+    fn ksdl_delay_ms(ms: u32)
+
+    fn ksdl_display_count() -> i32
+    fn ksdl_display_info_at(index: i32, out: *mut ksdl_display_info) -> bool
+
+    fn ksdl_has_clipboard_text() -> bool
+    fn ksdl_set_clipboard_text(text: *u8) -> bool
+    fn ksdl_get_clipboard_text() -> *mut u8?
+    fn ksdl_free_str(ptr: *mut u8?)
+
+    fn ksdl_show_cursor() -> bool
+    fn ksdl_hide_cursor() -> bool
+    fn ksdl_mouse_state(x: *mut f32, y: *mut f32) -> u32
+    fn ksdl_is_scancode_down(scancode: i32) -> bool
+    fn ksdl_key_name(keycode: i32) -> *u8
+    fn ksdl_gamepad_count() -> i32
+    fn ksdl_gamepad_id_at(index: i32) -> u32
+
+    fn ksdl_create_window(title: *u8, w: i32, h: i32, flags: u32) -> *mut ksdl_window?
+    fn ksdl_destroy_window(win: *mut ksdl_window)
+    fn ksdl_window_id(win: *mut ksdl_window) -> u32
+    fn ksdl_window_title(win: *mut ksdl_window) -> *u8
+    fn ksdl_window_set_title(win: *mut ksdl_window, title: *u8) -> bool
+    fn ksdl_window_size(win: *mut ksdl_window, w: *mut i32, h: *mut i32) -> bool
+    fn ksdl_window_pixel_size(win: *mut ksdl_window, w: *mut i32, h: *mut i32) -> bool
+    fn ksdl_window_display_scale(win: *mut ksdl_window) -> f32
+    fn ksdl_window_set_size(win: *mut ksdl_window, w: i32, h: i32) -> bool
+    fn ksdl_window_set_min_size(win: *mut ksdl_window, w: i32, h: i32) -> bool
+    fn ksdl_window_position(win: *mut ksdl_window, x: *mut i32, y: *mut i32) -> bool
+    fn ksdl_window_set_position(win: *mut ksdl_window, x: i32, y: i32) -> bool
+    fn ksdl_window_set_fullscreen(win: *mut ksdl_window, fullscreen: bool) -> bool
+    fn ksdl_window_set_bordered(win: *mut ksdl_window, bordered: bool) -> bool
+    fn ksdl_window_set_opacity(win: *mut ksdl_window, opacity: f32) -> bool
+    fn ksdl_window_show(win: *mut ksdl_window) -> bool
+    fn ksdl_window_hide(win: *mut ksdl_window) -> bool
+    fn ksdl_window_minimize(win: *mut ksdl_window) -> bool
+    fn ksdl_window_maximize(win: *mut ksdl_window) -> bool
+    fn ksdl_window_restore(win: *mut ksdl_window) -> bool
+    fn ksdl_window_raise(win: *mut ksdl_window) -> bool
+    fn ksdl_window_start_text_input(win: *mut ksdl_window) -> bool
+    fn ksdl_window_stop_text_input(win: *mut ksdl_window) -> bool
+    fn ksdl_window_metal_layer(win: *mut ksdl_window) -> *mut u8?
+
+    fn ksdl_create_renderer(win: *mut ksdl_window, driver_name: *u8) -> *mut ksdl_renderer?
+    fn ksdl_create_software_renderer(w: i32, h: i32) -> *mut ksdl_renderer?
+    fn ksdl_destroy_renderer(ren: *mut ksdl_renderer)
+    fn ksdl_renderer_name(ren: *mut ksdl_renderer) -> *u8
+    fn ksdl_renderer_output_size(ren: *mut ksdl_renderer, w: *mut i32, h: *mut i32) -> bool
+    fn ksdl_renderer_set_vsync(ren: *mut ksdl_renderer, vsync: i32) -> bool
+    fn ksdl_renderer_set_color(ren: *mut ksdl_renderer, r: u8, g: u8, b: u8, a: u8) -> bool
+    fn ksdl_renderer_set_blend(ren: *mut ksdl_renderer, mode: i32) -> bool
+    fn ksdl_renderer_clear(ren: *mut ksdl_renderer) -> bool
+    fn ksdl_renderer_present(ren: *mut ksdl_renderer) -> bool
+    fn ksdl_renderer_fill_rect(ren: *mut ksdl_renderer, x: f32, y: f32, w: f32, h: f32) -> bool
+    fn ksdl_renderer_draw_rect(ren: *mut ksdl_renderer, x: f32, y: f32, w: f32, h: f32) -> bool
+    fn ksdl_renderer_draw_line(ren: *mut ksdl_renderer, x1: f32, y1: f32, x2: f32, y2: f32) -> bool
+    fn ksdl_renderer_draw_point(ren: *mut ksdl_renderer, x: f32, y: f32) -> bool
+    fn ksdl_renderer_set_viewport(ren: *mut ksdl_renderer, x: i32, y: i32, w: i32, h: i32) -> bool
+    fn ksdl_renderer_reset_viewport(ren: *mut ksdl_renderer) -> bool
+    fn ksdl_renderer_set_clip(ren: *mut ksdl_renderer, x: i32, y: i32, w: i32, h: i32) -> bool
+    fn ksdl_renderer_clear_clip(ren: *mut ksdl_renderer) -> bool
+    fn ksdl_renderer_read_rgba(
+        ren: *mut ksdl_renderer,
+        w: *mut i32,
+        h: *mut i32,
+        out_len: *mut usize,
+    ) -> *mut u8?
+    fn ksdl_free_bytes(ptr: *mut u8?)
+
+    fn ksdl_create_texture(ren: *mut ksdl_renderer, w: i32, h: i32) -> *mut ksdl_texture?
+    fn ksdl_destroy_texture(tex: *mut ksdl_texture)
+    fn ksdl_texture_update_rgba(tex: *mut ksdl_texture, pixels: *u8, pitch: i32) -> bool
+    fn ksdl_texture_set_alpha(tex: *mut ksdl_texture, alpha: u8) -> bool
+    fn ksdl_texture_set_color_mod(tex: *mut ksdl_texture, r: u8, g: u8, b: u8) -> bool
+    fn ksdl_texture_draw(
+        ren: *mut ksdl_renderer,
+        tex: *mut ksdl_texture,
+        dx: f32,
+        dy: f32,
+        dw: f32,
+        dh: f32,
+    ) -> bool
+    fn ksdl_texture_draw_ex(
+        ren: *mut ksdl_renderer,
+        tex: *mut ksdl_texture,
+        sx: f32,
+        sy: f32,
+        sw: f32,
+        sh: f32,
+        dx: f32,
+        dy: f32,
+        dw: f32,
+        dh: f32,
+        angle_deg: f64,
+        flip_h: bool,
+        flip_v: bool,
+    ) -> bool
+
+    fn ksdl_create_surface_rgba(w: i32, h: i32) -> *mut ksdl_surface?
+    fn ksdl_surface_from_rgba(w: i32, h: i32, pixels: *u8) -> *mut ksdl_surface?
+    fn ksdl_surface_load_bmp(path: *u8) -> *mut ksdl_surface?
+    fn ksdl_destroy_surface(surf: *mut ksdl_surface)
+    fn ksdl_surface_width(surf: *mut ksdl_surface) -> i32
+    fn ksdl_surface_height(surf: *mut ksdl_surface) -> i32
+    fn ksdl_surface_save_bmp(surf: *mut ksdl_surface, path: *u8) -> bool
+    fn ksdl_surface_fill_rect(
+        surf: *mut ksdl_surface,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        r: u8,
+        g: u8,
+        b: u8,
+        a: u8,
+    ) -> bool
+    fn ksdl_surface_blit(src: *mut ksdl_surface, dst: *mut ksdl_surface, dx: i32, dy: i32) -> bool
+    fn ksdl_surface_to_rgba(surf: *mut ksdl_surface, out_len: *mut usize) -> *mut u8?
+
+    fn ksdl_poll_event(out: *mut ksdl_event) -> bool
+    fn ksdl_wait_event_timeout(timeout_ms: i32, out: *mut ksdl_event) -> bool
+    fn ksdl_push_quit() -> bool
+    fn ksdl_push_user_event(code: i32) -> bool
+
+    fn ksdl_create_audio_stream(
+        src_rate: i32,
+        src_channels: i32,
+        dst_rate: i32,
+        dst_channels: i32,
+    ) -> *mut ksdl_audio_stream?
+    fn ksdl_destroy_audio_stream(stream: *mut ksdl_audio_stream)
+    fn ksdl_audio_put_f32(stream: *mut ksdl_audio_stream, samples: *f32, count: i32) -> bool
+    fn ksdl_audio_flush(stream: *mut ksdl_audio_stream) -> bool
+    fn ksdl_audio_available_bytes(stream: *mut ksdl_audio_stream) -> i32
+    fn ksdl_audio_get_f32(
+        stream: *mut ksdl_audio_stream,
+        out_samples: *mut f32,
+        max_count: i32,
+    ) -> i32
+    fn ksdl_audio_clear(stream: *mut ksdl_audio_stream) -> bool
+    fn ksdl_audio_set_gain(stream: *mut ksdl_audio_stream, gain: f32) -> bool
+    fn ksdl_audio_get_gain(stream: *mut ksdl_audio_stream) -> f32
+}
+
+/// An OS window managed by SDL3. Automatically destroyed when dropped.
+///
+/// ```kraken
+/// import "sdl"
+///
+/// fn open_editor() fails str {
+///     let mut win = try sdl.window("Kraken Editor", 1280, 800)
+///     let mut ren = try win.renderer()
+///     ren.clear(sdl.Color.rgb(6u8, 34u8, 43u8))
+///     ren.present()
+/// }
+/// ```
+pub struct Window {
+    raw: *mut ksdl_window
+
+    auto fn close(self) {
+        ksdl_destroy_window(self.raw)
+    }
+
+    /// Unique SDL3 window identifier.
+    pub fn id(&self) -> u32 {
+        return ksdl_window_id(self.raw)
+    }
+
+    /// Current window title.
+    pub fn title(&self) -> str {
+        return c.read_text(ksdl_window_title(self.raw)) else str("")
+    }
+
+    /// Changes the window title.
+    pub fn set_title(&mut self, title: &str) fails str {
+        let ct = c.text(title) else { fail str("title contains NUL byte") }
+        if !ksdl_window_set_title(self.raw, &ct) {
+            fail last_error()
+        }
+    }
+
+    /// Returns the window's logical size in screen points.
+    pub fn size(&self) -> Size fails str {
+        let mut w: i32 = 0
+        let mut h: i32 = 0
+        if !ksdl_window_size(self.raw, &mut w, &mut h) {
+            fail last_error()
+        }
+        return Size(width: w as int, height: h as int)
+    }
+
+    /// Returns the window's backing pixel size (accounts for Retina / HiDPI scaling).
+    pub fn pixel_size(&self) -> Size fails str {
+        let mut w: i32 = 0
+        let mut h: i32 = 0
+        if !ksdl_window_pixel_size(self.raw, &mut w, &mut h) {
+            fail last_error()
+        }
+        return Size(width: w as int, height: h as int)
+    }
+
+    /// Returns the display scale factor of the monitor containing this window.
+    pub fn display_scale(&self) -> f32 {
+        return ksdl_window_display_scale(self.raw)
+    }
+
+    /// Resizes the window to `width x height`.
+    pub fn set_size(&mut self, width: int, height: int) fails str {
+        if !ksdl_window_set_size(self.raw, width as i32, height as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Sets the minimum allowed size for user resizing.
+    pub fn set_min_size(&mut self, width: int, height: int) fails str {
+        if !ksdl_window_set_min_size(self.raw, width as i32, height as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Returns the window's top-left screen position.
+    pub fn position(&self) -> Point fails str {
+        let mut x: i32 = 0
+        let mut y: i32 = 0
+        if !ksdl_window_position(self.raw, &mut x, &mut y) {
+            fail last_error()
+        }
+        return Point(x: x as int, y: y as int)
+    }
+
+    /// Moves the window to screen coordinates `(x, y)`.
+    pub fn set_position(&mut self, x: int, y: int) fails str {
+        if !ksdl_window_set_position(self.raw, x as i32, y as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Toggles fullscreen mode.
+    pub fn set_fullscreen(&mut self, enabled: bool) fails str {
+        if !ksdl_window_set_fullscreen(self.raw, enabled) {
+            fail last_error()
+        }
+    }
+
+    /// Toggles OS window borders and title bar.
+    pub fn set_bordered(&mut self, bordered: bool) fails str {
+        if !ksdl_window_set_bordered(self.raw, bordered) {
+            fail last_error()
+        }
+    }
+
+    /// Sets window opacity (`0.0` transparent to `1.0` opaque).
+    pub fn set_opacity(&mut self, opacity: f32) fails str {
+        if !ksdl_window_set_opacity(self.raw, opacity) {
+            fail last_error()
+        }
+    }
+
+    /// Shows the window.
+    pub fn show(&mut self) fails str {
+        if !ksdl_window_show(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Hides the window.
+    pub fn hide(&mut self) fails str {
+        if !ksdl_window_hide(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Minimizes the window.
+    pub fn minimize(&mut self) fails str {
+        if !ksdl_window_minimize(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Maximizes the window.
+    pub fn maximize(&mut self) fails str {
+        if !ksdl_window_maximize(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Restores a minimized or maximized window.
+    pub fn restore(&mut self) fails str {
+        if !ksdl_window_restore(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Brings the window to the front and requests input focus.
+    pub fn raise(&mut self) fails str {
+        if !ksdl_window_raise(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Begins delivering `Event.TextInput` Unicode typing events for this window.
+    pub fn start_text_input(&mut self) fails str {
+        if !ksdl_window_start_text_input(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Stops delivering `Event.TextInput` events for this window.
+    pub fn stop_text_input(&mut self) fails str {
+        if !ksdl_window_stop_text_input(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Creates a hardware-accelerated 2D `Renderer` attached to this window.
+    pub fn renderer(&self) -> Renderer fails str {
+        return try self.renderer_with("")
+    }
+
+    /// Creates a 2D `Renderer` using an explicit SDL3 driver name (such as `"metal"`, `"opengl"`, or `"software"`).
+    pub fn renderer_with(&self, driver: &str) -> Renderer fails str {
+        let cdrv = c.text(driver) else { fail str("driver name contains NUL byte") }
+        let raw = ksdl_create_renderer(self.raw, &cdrv) else {
+            fail last_error()
+        }
+        return Renderer(raw: raw)
+    }
+
+    /// Returns true if a native macOS `CAMetalLayer` view can be created for this window (for WebGPU / Metal).
+    pub fn has_metal_layer(&self) -> bool {
+        return ksdl_window_metal_layer(self.raw).is_some()
+    }
+}
+
+/// An SDL3 2D renderer (window-backed GPU or offscreen software framebuffer).
+/// Automatically destroyed when dropped.
+///
+/// ```kraken
+/// import "sdl"
+///
+/// fn draw_offscreen() fails str {
+///     let mut ren = try sdl.software_renderer(128, 128)
+///     ren.clear(sdl.Color.rgb(6u8, 34u8, 43u8))
+///     ren.fill_rect(sdl.Rect.new(16.0, 16.0, 96.0, 96.0), sdl.Color.rgb(255u8, 91u8, 58u8))
+///     ren.present()
+///     let pixels = try ren.read_rgba()
+///     assert(pixels.width == 128 && pixels.height == 128)
+/// }
+/// ```
+pub struct Renderer {
+    raw: *mut ksdl_renderer
+
+    auto fn close(self) {
+        ksdl_destroy_renderer(self.raw)
+    }
+
+    /// Active SDL3 renderer backend name (for example `"metal"`, `"vulkan"`, or `"software"`).
+    pub fn name(&self) -> str {
+        return c.read_text(ksdl_renderer_name(self.raw)) else str("")
+    }
+
+    /// Returns the current render target size in pixels.
+    pub fn output_size(&self) -> Size fails str {
+        let mut w: i32 = 0
+        let mut h: i32 = 0
+        if !ksdl_renderer_output_size(self.raw, &mut w, &mut h) {
+            fail last_error()
+        }
+        return Size(width: w as int, height: h as int)
+    }
+
+    /// Enables (`1`), disables (`0`), or sets adaptive (`-1`) VSync.
+    pub fn set_vsync(&mut self, mode: int) fails str {
+        if !ksdl_renderer_set_vsync(self.raw, mode as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Sets the blending mode used by subsequent draw operations.
+    pub fn set_blend_mode(&mut self, mode: BlendMode) {
+        let _ = ksdl_renderer_set_blend(self.raw, mode.to_code())
+    }
+
+    /// Clears the entire render target with `color`.
+    pub fn clear(&mut self, color: Color) {
+        let _ = ksdl_renderer_set_color(self.raw, color.r, color.g, color.b, color.a)
+        let _ = ksdl_renderer_clear(self.raw)
+    }
+
+    /// Draws a filled rectangle in `color`.
+    pub fn fill_rect(&mut self, rect: Rect, color: Color) {
+        let _ = ksdl_renderer_set_color(self.raw, color.r, color.g, color.b, color.a)
+        let _ = ksdl_renderer_fill_rect(self.raw, rect.x, rect.y, rect.w, rect.h)
+    }
+
+    /// Draws a 1-pixel rectangle outline in `color`.
+    pub fn draw_rect(&mut self, rect: Rect, color: Color) {
+        let _ = ksdl_renderer_set_color(self.raw, color.r, color.g, color.b, color.a)
+        let _ = ksdl_renderer_draw_rect(self.raw, rect.x, rect.y, rect.w, rect.h)
+    }
+
+    /// Draws a line from `(x1, y1)` to `(x2, y2)` in `color`.
+    pub fn draw_line(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, color: Color) {
+        let _ = ksdl_renderer_set_color(self.raw, color.r, color.g, color.b, color.a)
+        let _ = ksdl_renderer_draw_line(self.raw, x1, y1, x2, y2)
+    }
+
+    /// Draws a single pixel at `(x, y)` in `color`.
+    pub fn draw_point(&mut self, x: f32, y: f32, color: Color) {
+        let _ = ksdl_renderer_set_color(self.raw, color.r, color.g, color.b, color.a)
+        let _ = ksdl_renderer_draw_point(self.raw, x, y)
+    }
+
+    /// Restricts rendering coordinates to a sub-viewport rectangle.
+    pub fn set_viewport(&mut self, x: int, y: int, width: int, height: int) fails str {
+        if !ksdl_renderer_set_viewport(self.raw, x as i32, y as i32, width as i32, height as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Resets the viewport to the full render target.
+    pub fn reset_viewport(&mut self) {
+        let _ = ksdl_renderer_reset_viewport(self.raw)
+    }
+
+    /// Clips all subsequent drawing to `(x, y, width, height)`.
+    pub fn set_clip(&mut self, x: int, y: int, width: int, height: int) fails str {
+        if !ksdl_renderer_set_clip(self.raw, x as i32, y as i32, width as i32, height as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Clears any active clip rectangle.
+    pub fn clear_clip(&mut self) {
+        let _ = ksdl_renderer_clear_clip(self.raw)
+    }
+
+    /// Creates a streaming RGBA32 `Texture` of size `width x height`.
+    pub fn create_texture(&self, width: int, height: int) -> Texture fails str {
+        let raw = ksdl_create_texture(self.raw, width as i32, height as i32) else {
+            fail last_error()
+        }
+        return Texture(raw: raw, width: width, height: height)
+    }
+
+    /// Draws `tex` scaled into `dst`.
+    pub fn draw_texture(&mut self, tex: &Texture, dst: Rect) fails str {
+        if !ksdl_texture_draw(self.raw, tex.raw, dst.x, dst.y, dst.w, dst.h) {
+            fail last_error()
+        }
+    }
+
+    /// Draws a sub-rectangle `src` of `tex` into `dst` with rotation (degrees) and optional flips.
+    pub fn draw_texture_ex(
+        &mut self,
+        tex: &Texture,
+        src: Rect,
+        dst: Rect,
+        angle_deg: float,
+        flip_h: bool,
+        flip_v: bool,
+    ) fails str {
+        if !ksdl_texture_draw_ex(
+            self.raw,
+            tex.raw,
+            src.x,
+            src.y,
+            src.w,
+            src.h,
+            dst.x,
+            dst.y,
+            dst.w,
+            dst.h,
+            angle_deg,
+            flip_h,
+            flip_v,
+        ) {
+            fail last_error()
+        }
+    }
+
+    /// Presents the rendered frame to the window or updates the software framebuffer.
+    pub fn present(&mut self) {
+        let _ = ksdl_renderer_present(self.raw)
+    }
+
+    /// Reads back the current render target as tightly packed RGBA8 pixels.
+    pub fn read_rgba(&self) -> Pixels fails str {
+        let mut w: i32 = 0
+        let mut h: i32 = 0
+        let mut len: usize = 0
+        let ptr = ksdl_renderer_read_rgba(self.raw, &mut w, &mut h, &mut len) else {
+            fail last_error()
+        }
+        let data = c.read_bytes(ptr, len)
+        ksdl_free_bytes(ptr)
+        return Pixels(width: w as int, height: h as int, data: data)
+    }
+}
+
+/// An RGBA32 streaming texture owned by an SDL3 `Renderer`. Automatically destroyed when dropped.
+pub struct Texture {
+    raw: *mut ksdl_texture
+    /// Texture width in pixels.
+    pub width: int
+    /// Texture height in pixels.
+    pub height: int
+
+    auto fn close(self) {
+        ksdl_destroy_texture(self.raw)
+    }
+
+    /// Uploads tightly packed RGBA8 pixel bytes (`width * height * 4`) to the texture.
+    pub fn update_rgba(&mut self, pixels: &[u8]) fails str {
+        let expected = (self.width * self.height * 4) as usize
+        if pixels.len() != expected {
+            fail f"expected {expected} RGBA bytes for {self.width}x{self.height} texture, got {pixels.len()}"
+        }
+        if !ksdl_texture_update_rgba(self.raw, pixels, (self.width * 4) as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Sets multiplicative alpha modulation (`0..255`).
+    pub fn set_alpha(&mut self, alpha: u8) fails str {
+        if !ksdl_texture_set_alpha(self.raw, alpha) {
+            fail last_error()
+        }
+    }
+
+    /// Sets multiplicative RGB tint modulation.
+    pub fn set_color_mod(&mut self, r: u8, g: u8, b: u8) fails str {
+        if !ksdl_texture_set_color_mod(self.raw, r, g, b) {
+            fail last_error()
+        }
+    }
+}
+
+/// A CPU-side RGBA32 SDL3 surface with BMP I/O and fast blitting. Automatically freed when dropped.
+pub struct Surface {
+    raw: *mut ksdl_surface
+
+    auto fn close(self) {
+        ksdl_destroy_surface(self.raw)
+    }
+
+    /// Allocates a new RGBA32 surface of size `width x height`.
+    pub fn new(width: int, height: int) -> Surface fails str {
+        let raw = ksdl_create_surface_rgba(width as i32, height as i32) else {
+            fail last_error()
+        }
+        return Surface(raw: raw)
+    }
+
+    /// Creates an RGBA32 surface copied from tightly packed RGBA8 pixels.
+    pub fn from_rgba(width: int, height: int, pixels: &[u8]) -> Surface fails str {
+        let expected = (width * height * 4) as usize
+        if pixels.len() != expected {
+            fail f"expected {expected} RGBA bytes for {width}x{height} surface, got {pixels.len()}"
+        }
+        let raw = ksdl_surface_from_rgba(width as i32, height as i32, pixels) else {
+            fail last_error()
+        }
+        return Surface(raw: raw)
+    }
+
+    /// Loads a BMP file into an RGBA32 surface.
+    pub fn load_bmp(path: &str) -> Surface fails str {
+        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        let raw = ksdl_surface_load_bmp(&cp) else {
+            fail last_error()
+        }
+        return Surface(raw: raw)
+    }
+
+    /// Surface width in pixels.
+    pub fn width(&self) -> int {
+        return ksdl_surface_width(self.raw) as int
+    }
+
+    /// Surface height in pixels.
+    pub fn height(&self) -> int {
+        return ksdl_surface_height(self.raw) as int
+    }
+
+    /// Fills a rectangle on the surface with `color`.
+    pub fn fill_rect(&mut self, x: int, y: int, width: int, height: int, color: Color) fails str {
+        if !ksdl_surface_fill_rect(
+            self.raw,
+            x as i32,
+            y as i32,
+            width as i32,
+            height as i32,
+            color.r,
+            color.g,
+            color.b,
+            color.a,
+        ) {
+            fail last_error()
+        }
+    }
+
+    /// Blits `self` onto `dst` at `(dst_x, dst_y)`.
+    pub fn blit_onto(&self, dst: &mut Surface, dst_x: int, dst_y: int) fails str {
+        if !ksdl_surface_blit(self.raw, dst.raw, dst_x as i32, dst_y as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Saves the surface to a BMP file on disk.
+    pub fn save_bmp(&self, path: &str) fails str {
+        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        if !ksdl_surface_save_bmp(self.raw, &cp) {
+            fail last_error()
+        }
+    }
+
+    /// Copies the surface pixels into tightly packed RGBA8 bytes.
+    pub fn to_rgba(&self) -> [u8] fails str {
+        let mut len: usize = 0
+        let ptr = ksdl_surface_to_rgba(self.raw, &mut len) else {
+            fail last_error()
+        }
+        let data = c.read_bytes(ptr, len)
+        ksdl_free_bytes(ptr)
+        return data
+    }
+}
+
+/// An SDL3 float32 audio stream supporting real-time resampling, channel conversion, and gain control.
+/// Automatically destroyed when dropped.
+///
+/// ```kraken
+/// import "sdl"
+///
+/// fn resample_pcm() fails str {
+///     let mut stream = try sdl.audio_stream(22050, 1, 44100, 2)
+///     try stream.push_f32(&[0.0f32, 0.5f32, 1.0f32, 0.5f32])
+///     try stream.flush()
+///     let out = stream.read_f32(64)
+///     assert(out.len() > 0)
+/// }
+/// ```
+pub struct AudioStream {
+    raw: *mut ksdl_audio_stream
+
+    auto fn close(self) {
+        ksdl_destroy_audio_stream(self.raw)
+    }
+
+    /// Queues `f32` PCM samples into the input side of the stream.
+    pub fn push_f32(&mut self, samples: &[f32]) fails str {
+        if samples.is_empty() {
+            return
+        }
+        if !ksdl_audio_put_f32(self.raw, samples, samples.len() as i32) {
+            fail last_error()
+        }
+    }
+
+    /// Flushes buffered resampler state so all remaining converted samples become readable.
+    pub fn flush(&mut self) fails str {
+        if !ksdl_audio_flush(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Number of converted bytes currently available to read.
+    pub fn available_bytes(&self) -> int {
+        return ksdl_audio_available_bytes(self.raw) as int
+    }
+
+    /// Reads up to `max_samples` converted `f32` samples from the output side of the stream.
+    pub fn read_f32(&mut self, max_samples: int) -> [f32] {
+        if max_samples <= 0 {
+            return []
+        }
+        let mut buf: [f32] = []
+        buf.reserve(max_samples as usize)
+        let mut i = 0
+        while i < max_samples {
+            buf.push(0.0f32)
+            i += 1
+        }
+        let got = ksdl_audio_get_f32(self.raw, &mut buf, max_samples as i32) as usize
+        if got < buf.len() {
+            return buf[0..got].copy()
+        }
+        return buf
+    }
+
+    /// Discards all queued input and output samples.
+    pub fn clear(&mut self) fails str {
+        if !ksdl_audio_clear(self.raw) {
+            fail last_error()
+        }
+    }
+
+    /// Sets stream output gain (`1.0` = unity, `0.0` = mute).
+    pub fn set_gain(&mut self, gain: f32) fails str {
+        if !ksdl_audio_set_gain(self.raw, gain) {
+            fail last_error()
+        }
+    }
+
+    /// Returns the current output gain multiplier.
+    pub fn gain(&self) -> f32 {
+        return ksdl_audio_get_gain(self.raw)
+    }
+}
+
+/// Initializes SDL3 video and event subsystems.
+pub fn init_video() fails str {
+    if !ksdl_init_video() {
+        fail last_error()
+    }
+}
+
+/// Initializes SDL3 audio subsystem.
+pub fn init_audio() fails str {
+    if !ksdl_init_audio() {
+        fail last_error()
+    }
+}
+
+/// Initializes SDL3 gamepad subsystem.
+pub fn init_gamepad() fails str {
+    if !ksdl_init_gamepad() {
+        fail last_error()
+    }
+}
+
+/// Shuts down all initialized SDL3 subsystems.
+pub fn quit() {
+    ksdl_quit()
+}
+
+/// Sets an SDL3 configuration hint (for example `sdl.set_hint("SDL_VIDEO_DRIVER", "dummy")`).
+pub fn set_hint(name: &str, value: &str) -> bool {
+    let cn = c.text(name) else { return false }
+    let cv = c.text(value) else { return false }
+    return ksdl_set_hint(&cn, &cv)
+}
+
+/// Opens a resizable, high-DPI SDL3 window (auto-initializing video and events).
+///
+/// ```kraken
+/// import "sdl"
+///
+/// fn launch() fails str {
+///     let win = try sdl.window("My Game", 960, 600)
+///     print(win.title())
+/// }
+/// ```
+pub fn window(title: &str, width: int, height: int) -> Window fails str {
+    return try window_with(title, width, height, WIN_RESIZABLE | WIN_HIGH_DPI)
+}
+
+/// Opens an SDL3 window with explicit `WIN_*` flags (auto-initializing video and events).
+pub fn window_with(title: &str, width: int, height: int, flags: u32) -> Window fails str {
+    try init_video()
+    let ct = c.text(title) else { fail str("window title contains NUL byte") }
+    let raw = ksdl_create_window(&ct, width as i32, height as i32, flags) else {
+        fail last_error()
+    }
+    return Window(raw: raw)
+}
+
+/// Creates an offscreen software-backed 2D `Renderer` of size `width x height` (ideal for headless tests and image generation).
+pub fn software_renderer(width: int, height: int) -> Renderer fails str {
+    let raw = ksdl_create_software_renderer(width as i32, height as i32) else {
+        fail last_error()
+    }
+    return Renderer(raw: raw)
+}
+
+/// Creates an SDL3 `AudioStream` converting from `(src_rate, src_channels)` to `(dst_rate, dst_channels)`.
+pub fn audio_stream(
+    src_rate: int,
+    src_channels: int,
+    dst_rate: int,
+    dst_channels: int,
+) -> AudioStream fails str {
+    let raw = ksdl_create_audio_stream(
+        src_rate as i32,
+        src_channels as i32,
+        dst_rate as i32,
+        dst_channels as i32,
+    ) else {
+        fail last_error()
+    }
+    return AudioStream(raw: raw)
+}
+
+/// Polls the next queued SDL3 event without blocking, or returns `none` if the queue is empty.
+pub fn poll_event() -> Event? {
+    let mut raw = ksdl_event(
+        kind: 0i32,
+        raw_type: 0u32,
+        window_id: 0u32,
+        keycode: 0i32,
+        scancode: 0i32,
+        keymod: 0u16,
+        repeat: false,
+        button: 0i32,
+        clicks: 0i32,
+        x: 0.0f32,
+        y: 0.0f32,
+        dx: 0.0f32,
+        dy: 0.0f32,
+        w: 0i32,
+        h: 0i32,
+        device_id: 0u32,
+        axis: 0i32,
+        value: 0i32,
+        user_code: 0i32,
+        text: [0u8; 256],
+    )
+    if !ksdl_poll_event(&mut raw) {
+        return none
+    }
+    return decode_event(&raw)
+}
+
+/// Drains all currently queued SDL3 events into a list.
+pub fn poll_events() -> [Event] {
+    let mut out: [Event] = []
+    while true {
+        let ev = poll_event() else { break }
+        out.push(ev)
+    }
+    return out
+}
+
+/// Waits up to `timeout_ms` milliseconds for an SDL3 event, returning `none` on timeout.
+pub fn wait_event(timeout_ms: int) -> Event? {
+    let mut raw = ksdl_event(
+        kind: 0i32,
+        raw_type: 0u32,
+        window_id: 0u32,
+        keycode: 0i32,
+        scancode: 0i32,
+        keymod: 0u16,
+        repeat: false,
+        button: 0i32,
+        clicks: 0i32,
+        x: 0.0f32,
+        y: 0.0f32,
+        dx: 0.0f32,
+        dy: 0.0f32,
+        w: 0i32,
+        h: 0i32,
+        device_id: 0u32,
+        axis: 0i32,
+        value: 0i32,
+        user_code: 0i32,
+        text: [0u8; 256],
+    )
+    if !ksdl_wait_event_timeout(timeout_ms as i32, &mut raw) {
+        return none
+    }
+    return decode_event(&raw)
+}
+
+/// Pushes an `Event.Quit` onto the SDL3 event queue.
+pub fn push_quit() fails str {
+    if !ksdl_push_quit() {
+        fail last_error()
+    }
+}
+
+/// Pushes an `Event.User(code)` onto the SDL3 event queue.
+pub fn push_user_event(code: int) fails str {
+    if !ksdl_push_user_event(code as i32) {
+        fail last_error()
+    }
+}
+
+/// Returns the current mouse cursor position and button state.
+pub fn mouse_state() -> MouseState {
+    let mut x: f32 = 0.0f32
+    let mut y: f32 = 0.0f32
+    let mask = ksdl_mouse_state(&mut x, &mut y)
+    return MouseState(
+        x: x,
+        y: y,
+        left: (mask & 1u32) != 0u32,
+        middle: (mask & 2u32) != 0u32,
+        right: (mask & 4u32) != 0u32,
+        buttons: mask,
+    )
+}
+
+/// Returns `true` if the physical keyboard key with `scancode` is currently held down.
+pub fn is_scancode_down(scancode: int) -> bool {
+    return ksdl_is_scancode_down(scancode as i32)
+}
+
+/// Returns the human-readable name for an SDL3 keycode.
+pub fn key_name(keycode: int) -> str {
+    return c.read_text(ksdl_key_name(keycode as i32)) else str("")
+}
+
+/// Lists all connected physical displays.
+pub fn displays() -> [DisplayInfo] {
+    let count = ksdl_display_count()
+    let mut out: [DisplayInfo] = []
+    let mut i: i32 = 0
+    while i < count {
+        let mut raw = ksdl_display_info(
+            id: 0u32,
+            width: 0i32,
+            height: 0i32,
+            refresh_rate: 0.0f32,
+            scale: 1.0f32,
+            name: [0u8; 128],
+        )
+        if ksdl_display_info_at(i, &mut raw) {
+            out.push(DisplayInfo(
+                id: raw.id,
+                name: fixed_cstr_128(&raw.name),
+                width: raw.width as int,
+                height: raw.height as int,
+                refresh_rate: raw.refresh_rate,
+                scale: raw.scale,
+            ))
+        }
+        i += 1
+    }
+    return out
+}
+
+/// Lists available SDL3 video backend driver names (such as `"cocoa"`, `"offscreen"`, `"dummy"`).
+pub fn video_drivers() -> [str] {
+    let count = ksdl_video_driver_count()
+    let mut out: [str] = []
+    let mut i: i32 = 0
+    while i < count {
+        let name = c.read_text(ksdl_video_driver_name(i)) else str("")
+        if !name.is_empty() {
+            out.push(name)
+        }
+        i += 1
+    }
+    return out
+}
+
+/// Lists device IDs of all currently attached gamepads.
+pub fn gamepads() -> [u32] {
+    let count = ksdl_gamepad_count()
+    let mut out: [u32] = []
+    let mut i: i32 = 0
+    while i < count {
+        let id = ksdl_gamepad_id_at(i)
+        if id != 0u32 {
+            out.push(id)
+        }
+        i += 1
+    }
+    return out
+}
+
+/// Returns `true` if the OS clipboard currently contains non-empty UTF-8 text.
+pub fn has_clipboard_text() -> bool {
+    return ksdl_has_clipboard_text()
+}
+
+/// Copies `text` to the OS clipboard.
+pub fn set_clipboard_text(text: &str) fails str {
+    let ct = c.text(text) else { fail str("clipboard text contains NUL byte") }
+    if !ksdl_set_clipboard_text(&ct) {
+        fail last_error()
+    }
+}
+
+/// Reads UTF-8 text from the OS clipboard.
+pub fn clipboard_text() -> str fails str {
+    let ptr = ksdl_get_clipboard_text() else {
+        fail last_error()
+    }
+    let text = c.read_text(ptr) else str("")
+    ksdl_free_str(ptr)
+    return text
+}
+
+/// Shows the OS mouse cursor.
+pub fn show_cursor() {
+    let _ = ksdl_show_cursor()
+}
+
+/// Hides the OS mouse cursor.
+pub fn hide_cursor() {
+    let _ = ksdl_hide_cursor()
+}
+
+/// Returns the linked SDL3 version string (such as `"3.4.0"`).
+pub fn version() -> str {
+    let v = ksdl_version() as int
+    let major = v / 1000000
+    let minor = (v / 1000) % 1000
+    let micro = v % 1000
+    return f"{major}.{minor}.{micro}"
+}
+
+/// Returns the operating system platform reported by SDL3 (such as `"macOS"` or `"Linux"`).
+pub fn platform() -> str {
+    return c.read_text(ksdl_platform()) else str("Unknown")
+}
+
+/// Number of logical CPU cores reported by SDL3.
+pub fn cpu_count() -> int {
+    return ksdl_cpu_count() as int
+}
+
+/// Installed system RAM in megabytes reported by SDL3.
+pub fn system_ram_mb() -> int {
+    return ksdl_ram_mb() as int
+}
+
+/// Milliseconds elapsed since SDL3 initialized.
+pub fn ticks_ms() -> u64 {
+    return ksdl_ticks_ms()
+}
+
+/// Nanoseconds elapsed since SDL3 initialized.
+pub fn ticks_ns() -> u64 {
+    return ksdl_ticks_ns()
+}
+
+/// Sleeps for `ms` milliseconds.
+pub fn delay_ms(ms: u32) {
+    ksdl_delay_ms(ms)
+}
+
+fn last_error() -> str {
+    let msg = c.read_text(ksdl_get_error()) else str("SDL3 error")
+    return msg.is_empty() ? str("SDL3 error") : msg
+}
+
+fn fixed_cstr_128(buf: &[u8; 128]) -> str {
+    let mut bytes: [u8] = []
+    let mut i = 0usize
+    while i < 128 && buf[i] != 0u8 {
+        bytes.push(buf[i])
+        i += 1
+    }
+    return str.from_utf8(&bytes) else str("")
+}
+
+fn fixed_cstr_256(buf: &[u8; 256]) -> str {
+    let mut bytes: [u8] = []
+    let mut i = 0usize
+    while i < 256 && buf[i] != 0u8 {
+        bytes.push(buf[i])
+        i += 1
+    }
+    return str.from_utf8(&bytes) else str("")
+}
+
+fn decode_event(raw: &ksdl_event) -> Event {
+    return when raw.kind {
+        1i32 { Event.Quit }
+        2i32 {
+            Event.KeyDown(
+                keycode: raw.keycode as int,
+                scancode: raw.scancode as int,
+                repeat: raw.repeat,
+                mods: raw.keymod,
+            )
+        }
+        3i32 {
+            Event.KeyUp(
+                keycode: raw.keycode as int,
+                scancode: raw.scancode as int,
+                mods: raw.keymod,
+            )
+        }
+        4i32 { Event.TextInput(text: fixed_cstr_256(&raw.text)) }
+        5i32 {
+            Event.MouseMotion(
+                x: raw.x,
+                y: raw.y,
+                dx: raw.dx,
+                dy: raw.dy,
+                buttons: raw.button as u32,
+            )
+        }
+        6i32 {
+            Event.MouseDown(
+                button: raw.button as int,
+                x: raw.x,
+                y: raw.y,
+                clicks: raw.clicks as int,
+            )
+        }
+        7i32 {
+            Event.MouseUp(button: raw.button as int, x: raw.x, y: raw.y, clicks: raw.clicks as int)
+        }
+        8i32 { Event.MouseWheel(dx: raw.dx, dy: raw.dy) }
+        9i32 {
+            Event.WindowResized(window_id: raw.window_id, width: raw.w as int, height: raw.h as int)
+        }
+        10i32 {
+            Event.WindowPixelSizeChanged(
+                window_id: raw.window_id,
+                width: raw.w as int,
+                height: raw.h as int,
+            )
+        }
+        11i32 { Event.WindowMoved(window_id: raw.window_id, x: raw.w as int, y: raw.h as int) }
+        12i32 { Event.WindowFocusGained(window_id: raw.window_id) }
+        13i32 { Event.WindowFocusLost(window_id: raw.window_id) }
+        14i32 { Event.WindowCloseRequested(window_id: raw.window_id) }
+        15i32 { Event.GamepadAdded(device_id: raw.device_id) }
+        16i32 { Event.GamepadRemoved(device_id: raw.device_id) }
+        17i32 { Event.GamepadButtonDown(device_id: raw.device_id, button: raw.button as int) }
+        18i32 { Event.GamepadButtonUp(device_id: raw.device_id, button: raw.button as int) }
+        19i32 {
+            Event.GamepadAxis(
+                device_id: raw.device_id,
+                axis: raw.axis as int,
+                value: raw.value as int,
+            )
+        }
+        20i32 { Event.DropFile(window_id: raw.window_id, path: fixed_cstr_256(&raw.text)) }
+        21i32 { Event.User(code: raw.user_code as int) }
+        _ { Event.Other(raw_type: raw.raw_type) }
+    }
+}

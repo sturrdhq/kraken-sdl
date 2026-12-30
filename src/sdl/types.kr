@@ -1,0 +1,199 @@
+/// Window creation flags (combine with bitwise `|`).
+pub const WIN_FULLSCREEN: u32 = 1u32
+/// Create a window usable with an OpenGL context.
+pub const WIN_OPENGL: u32 = 2u32
+/// Create the window initially hidden.
+pub const WIN_HIDDEN: u32 = 4u32
+/// Create a borderless window with no OS decorations.
+pub const WIN_BORDERLESS: u32 = 8u32
+/// Allow the user to resize the window.
+pub const WIN_RESIZABLE: u32 = 16u32
+/// Request high-DPI / Retina pixel density.
+pub const WIN_HIGH_DPI: u32 = 32u32
+/// Keep the window above other windows.
+pub const WIN_ALWAYS_ON_TOP: u32 = 64u32
+/// Create a window with a Metal-compatible view (for macOS Metal / WebGPU).
+pub const WIN_METAL: u32 = 128u32
+/// Create a window usable with a Vulkan surface.
+pub const WIN_VULKAN: u32 = 256u32
+
+/// RGBA color used by SDL3 drawing and surface operations.
+pub struct Color {
+    /// Red channel (`0..255`).
+    pub r: u8
+    /// Green channel (`0..255`).
+    pub g: u8
+    /// Blue channel (`0..255`).
+    pub b: u8
+    /// Alpha channel (`0..255`).
+    pub a: u8
+
+    /// Creates an opaque RGB color.
+    pub fn rgb(r: u8, g: u8, b: u8) -> Color {
+        return Color(r: r, g: g, b: b, a: 255u8)
+    }
+
+    /// Creates an RGBA color with explicit alpha.
+    pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
+        return Color(r: r, g: g, b: b, a: a)
+    }
+}
+
+/// 2D integer size (`width x height`).
+pub struct Size {
+    /// Width in pixels or screen points.
+    pub width: int
+    /// Height in pixels or screen points.
+    pub height: int
+}
+
+/// 2D integer point (`x, y`).
+pub struct Point {
+    /// Horizontal coordinate.
+    pub x: int
+    /// Vertical coordinate.
+    pub y: int
+}
+
+/// Floating-point rectangle used by SDL3 2D rendering.
+pub struct Rect {
+    /// Left X coordinate.
+    pub x: f32
+    /// Top Y coordinate.
+    pub y: f32
+    /// Rectangle width.
+    pub w: f32
+    /// Rectangle height.
+    pub h: f32
+
+    /// Creates a `Rect` from `x, y, w, h`.
+    pub fn new(x: f32, y: f32, w: f32, h: f32) -> Rect {
+        return Rect(x: x, y: y, w: w, h: h)
+    }
+}
+
+/// Blending mode for `Renderer` drawing primitives.
+pub enum BlendMode {
+    /// Overwrite destination pixels directly.
+    None
+    /// Standard alpha blending (`src * a + dst * (1 - a)`).
+    Alpha
+    /// Additive blending (`src * a + dst`).
+    Add
+    /// Color modulation (`src * dst`).
+    Mod
+    /// Color multiplication.
+    Mul
+
+    fn to_code(&self) -> i32 {
+        return when self {
+            None { 0i32 }
+            Alpha { 1i32 }
+            Add { 2i32 }
+            Mod { 3i32 }
+            Mul { 4i32 }
+        }
+    }
+}
+
+/// Snapshot of current mouse position and pressed button flags.
+pub struct MouseState {
+    /// Cursor X position relative to the focused window.
+    pub x: f32
+    /// Cursor Y position relative to the focused window.
+    pub y: f32
+    /// True if the primary (left) button is held.
+    pub left: bool
+    /// True if the middle button is held.
+    pub middle: bool
+    /// True if the secondary (right) button is held.
+    pub right: bool
+    /// Raw SDL3 button bitmask.
+    pub buttons: u32
+}
+
+/// Information about a connected physical monitor.
+pub struct DisplayInfo {
+    /// SDL display identifier.
+    pub id: u32
+    /// Human-readable display name.
+    pub name: str
+    /// Current display width in pixels.
+    pub width: int
+    /// Current display height in pixels.
+    pub height: int
+    /// Refresh rate in Hz.
+    pub refresh_rate: f32
+    /// Content scale factor (for example `2.0` on Retina screens).
+    pub scale: f32
+}
+
+/// Captured RGBA8 framebuffer returned by `Renderer.read_rgba`.
+pub struct Pixels {
+    /// Width in pixels.
+    pub width: int
+    /// Height in pixels.
+    pub height: int
+    /// Tightly packed RGBA8 pixel bytes (`width * height * 4`).
+    pub data: [u8]
+}
+
+/// A strongly typed SDL3 input, window, gamepad, or user event.
+///
+/// ```kraken
+/// import "sdl"
+///
+/// for ev in sdl.poll_events() {
+///     when ev {
+///         Quit { break }
+///         KeyDown(key, _, _, _) { print("pressed:", key) }
+///         _ {}
+///     }
+/// }
+/// ```
+pub enum Event {
+    /// Application quit requested.
+    Quit
+    /// Key pressed (`keycode`, `scancode`, `repeat`, `mods`).
+    KeyDown(keycode: int, scancode: int, repeat: bool, mods: u16)
+    /// Key released (`keycode`, `scancode`, `mods`).
+    KeyUp(keycode: int, scancode: int, mods: u16)
+    /// UTF-8 text typed while text input is active.
+    TextInput(text: str)
+    /// Mouse cursor moved.
+    MouseMotion(x: f32, y: f32, dx: f32, dy: f32, buttons: u32)
+    /// Mouse button pressed.
+    MouseDown(button: int, x: f32, y: f32, clicks: int)
+    /// Mouse button released.
+    MouseUp(button: int, x: f32, y: f32, clicks: int)
+    /// Mouse wheel scrolled.
+    MouseWheel(dx: f32, dy: f32)
+    /// Window logical size changed.
+    WindowResized(window_id: u32, width: int, height: int)
+    /// Window backing pixel size changed (for example moving across HiDPI screens).
+    WindowPixelSizeChanged(window_id: u32, width: int, height: int)
+    /// Window moved on screen.
+    WindowMoved(window_id: u32, x: int, y: int)
+    /// Window gained keyboard focus.
+    WindowFocusGained(window_id: u32)
+    /// Window lost keyboard focus.
+    WindowFocusLost(window_id: u32)
+    /// User clicked the window close button.
+    WindowCloseRequested(window_id: u32)
+    /// Gamepad connected.
+    GamepadAdded(device_id: u32)
+    /// Gamepad disconnected.
+    GamepadRemoved(device_id: u32)
+    /// Gamepad button pressed.
+    GamepadButtonDown(device_id: u32, button: int)
+    /// Gamepad button released.
+    GamepadButtonUp(device_id: u32, button: int)
+    /// Gamepad analog axis moved.
+    GamepadAxis(device_id: u32, axis: int, value: int)
+    /// File dragged and dropped onto a window.
+    DropFile(window_id: u32, path: str)
+    /// Custom user event pushed via `sdl.push_user_event`.
+    User(code: int)
+    /// Any other raw SDL3 event type.
+    Other(raw_type: u32)
+}

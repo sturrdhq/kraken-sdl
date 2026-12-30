@@ -1,0 +1,11 @@
+[package]
+name = "sdl"
+version = "0.1.0"
+edition = "2026"
+kraken = "0.7"
+entry = "src/main.kr"
+
+[c]
+link = ["SDL3"]
+sources = ["c/sdl_shim.c"]
+include = ["c"]

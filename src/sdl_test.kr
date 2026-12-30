@@ -1,0 +1,227 @@
+import "sdl"
+import { BlendMode, Color, Rect, Surface, WIN_HIDDEN, WIN_METAL, WIN_RESIZABLE } from "sdl"
+import "std/fs"
+import "std/path"
+
+fn pixel_at(data: &[u8], w: int, x: int, y: int) -> Color {
+    let idx = ((y * w + x) * 4) as usize
+    return Color.rgba(data[idx], data[idx + 1], data[idx + 2], data[idx + 3])
+}
+
+test "SDL3 version, platform, system info, timing, and video drivers" {
+    let ver = sdl.version()
+    assert(ver.starts_with("3."))
+    assert(!sdl.platform().is_empty())
+    assert(sdl.cpu_count() >= 1)
+    assert(sdl.system_ram_mb() > 0)
+    let drivers = sdl.video_drivers()
+    assert(!drivers.is_empty())
+    let t0 = sdl.ticks_ns()
+    sdl.delay_ms(5u32)
+    let t1 = sdl.ticks_ns()
+    assert(t1 > t0)
+    assert(sdl.key_name(97) == "A")
+}
+
+test "offscreen software renderer draws primitives, textures, clip rects, and reads exact RGBA pixels" {
+    let mut ren = sdl.software_renderer(64, 64) else err {
+        assert(false, f"software_renderer failed: {err}")
+        return
+    }
+    assert(!ren.name().is_empty())
+    let sz = ren.output_size() else err {
+        assert(false, f"output_size failed: {err}")
+        return
+    }
+    assert(sz.width == 64 && sz.height == 64)
+
+    ren.clear(Color.rgb(10u8, 20u8, 30u8))
+    ren.fill_rect(Rect.new(8.0f32, 8.0f32, 24.0f32, 24.0f32), Color.rgb(255u8, 0u8, 0u8))
+
+    // Draw with clip rect so only left half of green box appears
+    ren.set_clip(32, 0, 10, 64) else err {
+        assert(false, f"set_clip failed: {err}")
+        return
+    }
+    ren.fill_rect(Rect.new(32.0f32, 8.0f32, 24.0f32, 24.0f32), Color.rgb(0u8, 255u8, 0u8))
+    ren.clear_clip()
+
+    // Upload a 2x2 blue streaming texture and draw it at (8, 40, 16, 16)
+    let mut tex = ren.create_texture(2, 2) else err {
+        assert(false, f"create_texture failed: {err}")
+        return
+    }
+    let blue_2x2: [u8] = [
+        0u8, 0u8, 255u8, 255u8, 0u8, 0u8, 255u8, 255u8, 0u8, 0u8, 255u8, 255u8, 0u8, 0u8, 255u8,
+        255u8,
+    ]
+    tex.update_rgba(&blue_2x2) else err {
+        assert(false, f"update_rgba failed: {err}")
+        return
+    }
+    ren.set_blend_mode(BlendMode.Alpha)
+    ren.draw_texture(&tex, Rect.new(8.0f32, 40.0f32, 16.0f32, 16.0f32)) else err {
+        assert(false, f"draw_texture failed: {err}")
+        return
+    }
+    ren.present()
+
+    let px = ren.read_rgba() else err {
+        assert(false, f"read_rgba failed: {err}")
+        return
+    }
+    assert(px.width == 64 && px.height == 64 && px.data.len() == 64 * 64 * 4)
+
+    let bg = pixel_at(&px.data, 64, 0, 0)
+    assert(bg.r == 10u8 && bg.g == 20u8 && bg.b == 30u8)
+
+    let red = pixel_at(&px.data, 64, 16, 16)
+    assert(red.r == 255u8 && red.g == 0u8 && red.b == 0u8)
+
+    let green_in = pixel_at(&px.data, 64, 36, 16)
+    let green_clipped = pixel_at(&px.data, 64, 50, 16)
+    assert(green_in.g == 255u8)
+    assert(green_clipped.r == 10u8 && green_clipped.g == 20u8)
+
+    let blue = pixel_at(&px.data, 64, 12, 44)
+    assert(blue.b == 255u8 && blue.r == 0u8)
+}
+
+test "CPU Surface fill, blit, RGBA roundtrip, and BMP save/load" {
+    let dir = fs.make_temp_dir() else err {
+        assert(false, f"temp dir failed: {err}")
+        return
+    }
+    let bmp_path = path.join(&dir, "surf.bmp")
+
+    let mut dst = Surface.new(32, 32) else err {
+        fs.remove_all(&dir) else _ {}
+        assert(false, f"Surface.new failed: {err}")
+        return
+    }
+    dst.fill_rect(0, 0, 32, 32, Color.rgb(20u8, 40u8, 60u8)) else _ {
+        assert(false)
+        return
+    }
+
+    let mut src = Surface.new(8, 8) else _ {
+        assert(false)
+        return
+    }
+    src.fill_rect(0, 0, 8, 8, Color.rgb(250u8, 120u8, 30u8)) else _ {
+        assert(false)
+        return
+    }
+    src.blit_onto(&mut dst, 10, 10) else _ {
+        assert(false)
+        return
+    }
+
+    dst.save_bmp(&bmp_path) else err {
+        fs.remove_all(&dir) else _ {}
+        assert(false, f"save_bmp failed: {err}")
+        return
+    }
+
+    let loaded = Surface.load_bmp(&bmp_path) else err {
+        fs.remove_all(&dir) else _ {}
+        assert(false, f"load_bmp failed: {err}")
+        return
+    }
+    assert(loaded.width() == 32 && loaded.height() == 32)
+    let raw = loaded.to_rgba() else _ {
+        assert(false)
+        return
+    }
+    let corner = pixel_at(&raw, 32, 0, 0)
+    let inside = pixel_at(&raw, 32, 12, 12)
+    assert(corner.r == 20u8 && corner.g == 40u8 && corner.b == 60u8)
+    assert(inside.r == 250u8 && inside.g == 120u8 && inside.b == 30u8)
+
+    fs.remove_all(&dir) else _ {}
+}
+
+test "AudioStream resamples 22050Hz mono to 44100Hz stereo with gain control" {
+    let mut stream = sdl.audio_stream(22050, 1, 44100, 2) else err {
+        assert(false, f"audio_stream failed: {err}")
+        return
+    }
+    stream.set_gain(0.5f32) else err {
+        assert(false, f"set_gain failed: {err}")
+        return
+    }
+    let g = stream.gain()
+    assert(g > 0.49f32 && g < 0.51f32)
+
+    let mut samples: [f32] = []
+    for _ in 0..100 {
+        samples.push(0.8f32)
+    }
+    stream.push_f32(&samples) else err {
+        assert(false, f"push_f32 failed: {err}")
+        return
+    }
+    stream.flush() else err {
+        assert(false, f"flush failed: {err}")
+        return
+    }
+    assert(stream.available_bytes() > 0)
+    let out = stream.read_f32(1024)
+    // 100 mono samples at 22050Hz -> ~200 stereo frames -> ~400 f32 samples
+    assert(out.len() >= 300)
+    // Mid-stream sample should be ~0.4 (0.8 * 0.5 gain)
+    let mid = out[out.len() / 2]
+    assert(mid > 0.35f32 && mid < 0.45f32)
+}
+
+test "hidden SDL3 window, Metal layer, resize, title, and user/quit events" {
+    let mut win = sdl.window_with(
+        "Hidden Test",
+        320,
+        240,
+        WIN_HIDDEN | WIN_RESIZABLE | WIN_METAL,
+    ) else err {
+        assert(false, f"window_with failed: {err}")
+        return
+    }
+    assert(win.id() != 0u32)
+    assert(win.title() == "Hidden Test")
+    win.set_title("Renamed Window") else err {
+        assert(false, f"set_title failed: {err}")
+        return
+    }
+    assert(win.title() == "Renamed Window")
+
+    let sz = win.size() else err {
+        assert(false, f"size failed: {err}")
+        return
+    }
+    assert(sz.width == 320 && sz.height == 240)
+    assert(win.has_metal_layer())
+
+    // Push custom user event + quit event and verify typed decoding
+    sdl.push_user_event(777) else err {
+        assert(false, f"push_user_event failed: {err}")
+        return
+    }
+    sdl.push_quit() else err {
+        assert(false, f"push_quit failed: {err}")
+        return
+    }
+
+    let events = sdl.poll_events()
+    let mut saw_user = false
+    let mut saw_quit = false
+    for ev in &events {
+        when ev {
+            User(code) {
+                if code == 777 {
+                    saw_user = true
+                }
+            }
+            Quit { saw_quit = true }
+            _ {}
+        }
+    }
+    assert(saw_user && saw_quit)
+}
