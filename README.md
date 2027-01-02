@@ -68,6 +68,14 @@ fn main() fails str {
 kraken test
 ```
 
+## Good to know
+
+- **Windows and events belong in `main`**, not in a task. In a task, making a window is an error.
+- **Everything stays as long as it is used.** A texture keeps its renderer, and a renderer keeps its window. `quit` waits until they are all gone.
+- **Sizes** go from 1 to 65,536. Others are errors.
+- **The software renderer** refuses to draw a texture more than a million pixels wide or high, because it would take minutes.
+- **Text and paths of dropped files** come whole. A file whose name isn't valid UTF-8 comes as `Event.Other`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

@@ -1,4 +1,5 @@
 import "std/c"
+import "std/clock"
 
 extern "C" from "sdl_shim.h" {
     struct ksdl_window
@@ -27,7 +28,7 @@ extern "C" from "sdl_shim.h" {
         axis: i32
         value: i32
         user_code: i32
-        text: [u8; 256]
+        text: *u8?
     }
 
     struct ksdl_display_info {
@@ -36,13 +37,14 @@ extern "C" from "sdl_shim.h" {
         height: i32
         refresh_rate: f32
         scale: f32
-        name: [u8; 128]
+        name: *u8?
     }
 
     fn ksdl_init_video() -> bool
     fn ksdl_init_audio() -> bool
     fn ksdl_init_gamepad() -> bool
     fn ksdl_quit()
+    fn ksdl_is_main_thread() -> bool
     fn ksdl_set_hint(name: *u8, value: *u8) -> bool
     fn ksdl_get_error() -> *u8
     fn ksdl_version() -> i32
@@ -53,7 +55,6 @@ extern "C" from "sdl_shim.h" {
     fn ksdl_video_driver_name(index: i32) -> *u8
     fn ksdl_ticks_ms() -> u64
     fn ksdl_ticks_ns() -> u64
-    fn ksdl_delay_ms(ms: u32)
 
     fn ksdl_display_count() -> i32
     fn ksdl_display_info_at(index: i32, out: *mut ksdl_display_info) -> bool
@@ -114,17 +115,11 @@ extern "C" from "sdl_shim.h" {
     fn ksdl_renderer_reset_viewport(ren: *mut ksdl_renderer) -> bool
     fn ksdl_renderer_set_clip(ren: *mut ksdl_renderer, x: i32, y: i32, w: i32, h: i32) -> bool
     fn ksdl_renderer_clear_clip(ren: *mut ksdl_renderer) -> bool
-    fn ksdl_renderer_read_rgba(
-        ren: *mut ksdl_renderer,
-        w: *mut i32,
-        h: *mut i32,
-        out_len: *mut usize,
-    ) -> *mut u8?
-    fn ksdl_free_bytes(ptr: *mut u8?)
+    fn ksdl_renderer_read(ren: *mut ksdl_renderer) -> *mut ksdl_surface?
 
     fn ksdl_create_texture(ren: *mut ksdl_renderer, w: i32, h: i32) -> *mut ksdl_texture?
     fn ksdl_destroy_texture(tex: *mut ksdl_texture)
-    fn ksdl_texture_update_rgba(tex: *mut ksdl_texture, pixels: *u8, pitch: i32) -> bool
+    fn ksdl_texture_update_rgba(tex: *mut ksdl_texture, pixels: *u8, len: usize) -> bool
     fn ksdl_texture_set_alpha(tex: *mut ksdl_texture, alpha: u8) -> bool
     fn ksdl_texture_set_color_mod(tex: *mut ksdl_texture, r: u8, g: u8, b: u8) -> bool
     fn ksdl_texture_draw(
@@ -152,7 +147,7 @@ extern "C" from "sdl_shim.h" {
     ) -> bool
 
     fn ksdl_create_surface_rgba(w: i32, h: i32) -> *mut ksdl_surface?
-    fn ksdl_surface_from_rgba(w: i32, h: i32, pixels: *u8) -> *mut ksdl_surface?
+    fn ksdl_surface_from_rgba(w: i32, h: i32, pixels: *u8, len: usize) -> *mut ksdl_surface?
     fn ksdl_surface_load_bmp(path: *u8) -> *mut ksdl_surface?
     fn ksdl_destroy_surface(surf: *mut ksdl_surface)
     fn ksdl_surface_width(surf: *mut ksdl_surface) -> i32
@@ -170,7 +165,8 @@ extern "C" from "sdl_shim.h" {
         a: u8,
     ) -> bool
     fn ksdl_surface_blit(src: *mut ksdl_surface, dst: *mut ksdl_surface, dx: i32, dy: i32) -> bool
-    fn ksdl_surface_to_rgba(surf: *mut ksdl_surface, out_len: *mut usize) -> *mut u8?
+    fn ksdl_surface_is_tight(surf: *mut ksdl_surface) -> bool
+    fn ksdl_surface_row(surf: *mut ksdl_surface, y: i32) -> *u8?
 
     fn ksdl_poll_event(out: *mut ksdl_event) -> bool
     fn ksdl_wait_event_timeout(timeout_ms: i32, out: *mut ksdl_event) -> bool
@@ -184,13 +180,13 @@ extern "C" from "sdl_shim.h" {
         dst_channels: i32,
     ) -> *mut ksdl_audio_stream?
     fn ksdl_destroy_audio_stream(stream: *mut ksdl_audio_stream)
-    fn ksdl_audio_put_f32(stream: *mut ksdl_audio_stream, samples: *f32, count: i32) -> bool
+    fn ksdl_audio_put_f32(stream: *mut ksdl_audio_stream, samples: *f32, count: usize) -> bool
     fn ksdl_audio_flush(stream: *mut ksdl_audio_stream) -> bool
     fn ksdl_audio_available_bytes(stream: *mut ksdl_audio_stream) -> i32
     fn ksdl_audio_get_f32(
         stream: *mut ksdl_audio_stream,
         out_samples: *mut f32,
-        max_count: i32,
+        max_count: usize,
     ) -> i32
     fn ksdl_audio_clear(stream: *mut ksdl_audio_stream) -> bool
     fn ksdl_audio_set_gain(stream: *mut ksdl_audio_stream, gain: f32) -> bool
@@ -261,14 +257,22 @@ pub struct Window {
 
     /// Resizes the window to `width x height`.
     pub fn set_size(&mut self, width: int, height: int) fails str {
-        if !ksdl_window_set_size(self.raw, width as i32, height as i32) {
+        if !ksdl_window_set_size(
+            self.raw,
+            try side("the width", width),
+            try side("the height", height),
+        ) {
             fail last_error()
         }
     }
 
     /// Sets the minimum allowed size for user resizing.
     pub fn set_min_size(&mut self, width: int, height: int) fails str {
-        if !ksdl_window_set_min_size(self.raw, width as i32, height as i32) {
+        if !ksdl_window_set_min_size(
+            self.raw,
+            try in_range("the width", width, 0, MOST_SIDE),
+            try in_range("the height", height, 0, MOST_SIDE),
+        ) {
             fail last_error()
         }
     }
@@ -285,7 +289,7 @@ pub struct Window {
 
     /// Moves the window to screen coordinates `(x, y)`.
     pub fn set_position(&mut self, x: int, y: int) fails str {
-        if !ksdl_window_set_position(self.raw, x as i32, y as i32) {
+        if !ksdl_window_set_position(self.raw, try small("x", x), try small("y", y)) {
             fail last_error()
         }
     }
@@ -426,7 +430,7 @@ pub struct Renderer {
 
     /// Enables (`1`), disables (`0`), or sets adaptive (`-1`) VSync.
     pub fn set_vsync(&mut self, mode: int) fails str {
-        if !ksdl_renderer_set_vsync(self.raw, mode as i32) {
+        if !ksdl_renderer_set_vsync(self.raw, try small("the mode", mode)) {
             fail last_error()
         }
     }
@@ -468,7 +472,13 @@ pub struct Renderer {
 
     /// Restricts rendering coordinates to a sub-viewport rectangle.
     pub fn set_viewport(&mut self, x: int, y: int, width: int, height: int) fails str {
-        if !ksdl_renderer_set_viewport(self.raw, x as i32, y as i32, width as i32, height as i32) {
+        if !ksdl_renderer_set_viewport(
+            self.raw,
+            try small("x", x),
+            try small("y", y),
+            try in_range("the width", width, 0, i32.max as int),
+            try in_range("the height", height, 0, i32.max as int),
+        ) {
             fail last_error()
         }
     }
@@ -480,7 +490,13 @@ pub struct Renderer {
 
     /// Clips all subsequent drawing to `(x, y, width, height)`.
     pub fn set_clip(&mut self, x: int, y: int, width: int, height: int) fails str {
-        if !ksdl_renderer_set_clip(self.raw, x as i32, y as i32, width as i32, height as i32) {
+        if !ksdl_renderer_set_clip(
+            self.raw,
+            try small("x", x),
+            try small("y", y),
+            try in_range("the width", width, 0, i32.max as int),
+            try in_range("the height", height, 0, i32.max as int),
+        ) {
             fail last_error()
         }
     }
@@ -492,7 +508,11 @@ pub struct Renderer {
 
     /// Creates a streaming RGBA32 `Texture` of size `width x height`.
     pub fn create_texture(&self, width: int, height: int) -> Texture fails str {
-        let raw = ksdl_create_texture(self.raw, width as i32, height as i32) else {
+        let raw = ksdl_create_texture(
+            self.raw,
+            try side("the width", width),
+            try side("the height", height),
+        ) else {
             fail last_error()
         }
         return Texture(raw: raw, width: width, height: height)
@@ -541,15 +561,13 @@ pub struct Renderer {
 
     /// Reads back the current render target as tightly packed RGBA8 pixels.
     pub fn read_rgba(&self) -> Pixels fails str {
-        let mut w: i32 = 0
-        let mut h: i32 = 0
-        let mut len: usize = 0
-        let ptr = ksdl_renderer_read_rgba(self.raw, &mut w, &mut h, &mut len) else {
-            fail last_error()
-        }
-        let data = c.read_bytes(ptr, len)
-        ksdl_free_bytes(ptr)
-        return Pixels(width: w as int, height: h as int, data: data)
+        let raw = ksdl_renderer_read(self.raw) else { fail last_error() }
+        let surface = Surface(raw: raw)
+        return Pixels(
+            width: surface.width(),
+            height: surface.height(),
+            data: try surface.to_rgba(),
+        )
     }
 }
 
@@ -567,11 +585,7 @@ pub struct Texture {
 
     /// Uploads tightly packed RGBA8 pixel bytes (`width * height * 4`) to the texture.
     pub fn update_rgba(&mut self, pixels: &[u8]) fails str {
-        let expected = (self.width * self.height * 4) as usize
-        if pixels.len() != expected {
-            fail f"expected {expected} RGBA bytes for {self.width}x{self.height} texture, got {pixels.len()}"
-        }
-        if !ksdl_texture_update_rgba(self.raw, pixels, (self.width * 4) as i32) {
+        if !ksdl_texture_update_rgba(self.raw, pixels, pixels.len()) {
             fail last_error()
         }
     }
@@ -601,7 +615,10 @@ pub struct Surface {
 
     /// Allocates a new RGBA32 surface of size `width x height`.
     pub fn new(width: int, height: int) -> Surface fails str {
-        let raw = ksdl_create_surface_rgba(width as i32, height as i32) else {
+        let raw = ksdl_create_surface_rgba(
+            try side("the width", width),
+            try side("the height", height),
+        ) else {
             fail last_error()
         }
         return Surface(raw: raw)
@@ -609,11 +626,13 @@ pub struct Surface {
 
     /// Creates an RGBA32 surface copied from tightly packed RGBA8 pixels.
     pub fn from_rgba(width: int, height: int, pixels: &[u8]) -> Surface fails str {
+        let w = try side("the width", width)
+        let h = try side("the height", height)
         let expected = (width * height * 4) as usize
         if pixels.len() != expected {
             fail f"expected {expected} RGBA bytes for {width}x{height} surface, got {pixels.len()}"
         }
-        let raw = ksdl_surface_from_rgba(width as i32, height as i32, pixels) else {
+        let raw = ksdl_surface_from_rgba(w, h, pixels, pixels.len()) else {
             fail last_error()
         }
         return Surface(raw: raw)
@@ -642,10 +661,10 @@ pub struct Surface {
     pub fn fill_rect(&mut self, x: int, y: int, width: int, height: int, color: Color) fails str {
         if !ksdl_surface_fill_rect(
             self.raw,
-            x as i32,
-            y as i32,
-            width as i32,
-            height as i32,
+            try small("x", x),
+            try small("y", y),
+            try in_range("the width", width, 0, i32.max as int),
+            try in_range("the height", height, 0, i32.max as int),
             color.r,
             color.g,
             color.b,
@@ -657,7 +676,12 @@ pub struct Surface {
 
     /// Blits `self` onto `dst` at `(dst_x, dst_y)`.
     pub fn blit_onto(&self, dst: &mut Surface, dst_x: int, dst_y: int) fails str {
-        if !ksdl_surface_blit(self.raw, dst.raw, dst_x as i32, dst_y as i32) {
+        if !ksdl_surface_blit(
+            self.raw,
+            dst.raw,
+            try small("dst_x", dst_x),
+            try small("dst_y", dst_y),
+        ) {
             fail last_error()
         }
     }
@@ -672,12 +696,16 @@ pub struct Surface {
 
     /// Copies the surface pixels into tightly packed RGBA8 bytes.
     pub fn to_rgba(&self) -> [u8] fails str {
-        let mut len: usize = 0
-        let ptr = ksdl_surface_to_rgba(self.raw, &mut len) else {
-            fail last_error()
+        let first = ksdl_surface_row(self.raw, 0i32) else { fail last_error() }
+        let row = (self.width() * 4) as usize
+        let rows = self.height()
+        if ksdl_surface_is_tight(self.raw) { return c.read_bytes(first, row * (rows as usize)) }
+        let mut data: [u8] = []
+        data.reserve(row * (rows as usize))
+        for y in 0..rows {
+            let from = ksdl_surface_row(self.raw, y as i32) else { fail last_error() }
+            data.extend(&c.read_bytes(from, row))
         }
-        let data = c.read_bytes(ptr, len)
-        ksdl_free_bytes(ptr)
         return data
     }
 }
@@ -698,6 +726,7 @@ pub struct Surface {
 /// ```
 pub struct AudioStream {
     raw: *mut ksdl_audio_stream
+    channels: int
 
     auto fn close(self) {
         ksdl_destroy_audio_stream(self.raw)
@@ -705,11 +734,12 @@ pub struct AudioStream {
 
     /// Queues `f32` PCM samples into the input side of the stream.
     pub fn push_f32(&mut self, samples: &[f32]) fails str {
-        if samples.is_empty() {
-            return
-        }
-        if !ksdl_audio_put_f32(self.raw, samples, samples.len() as i32) {
-            fail last_error()
+        // SDL counts bytes in 32 bits, and takes whole frames only. This is a multiple of each number of channels up to 8.
+        let mut at = 0usize
+        while at < samples.len() {
+            let part = samples[at..(at + 84000000).min(samples.len())]
+            if !ksdl_audio_put_f32(self.raw, part, part.len()) { fail last_error() }
+            at += part.len()
         }
     }
 
@@ -726,22 +756,16 @@ pub struct AudioStream {
     }
 
     /// Reads up to `max_samples` converted `f32` samples from the output side of the stream.
-    pub fn read_f32(&mut self, max_samples: int) -> [f32] {
-        if max_samples <= 0 {
-            return []
-        }
-        let mut buf: [f32] = []
-        buf.reserve(max_samples as usize)
-        let mut i = 0
-        while i < max_samples {
-            buf.push(0.0f32)
-            i += 1
-        }
-        let got = ksdl_audio_get_f32(self.raw, &mut buf, max_samples as i32) as usize
-        if got < buf.len() {
-            return buf[0..got].copy()
-        }
-        return buf
+    pub fn read_f32(&mut self, max_samples: int) -> [f32] fails str {
+        let ready = self.available_bytes() / 4
+        let wanted = max_samples.min(ready)
+        let count = wanted - wanted % self.channels
+        if count <= 0 { return [] }
+        let mut out = zeros(count as usize)
+        let got = ksdl_audio_get_f32(self.raw, &mut out, out.len())
+        if got < 0i32 { fail last_error() }
+        out.truncate(got as usize)
+        return out
     }
 
     /// Discards all queued input and output samples.
@@ -815,7 +839,12 @@ pub fn window(title: &str, width: int, height: int) -> Window fails str {
 pub fn window_with(title: &str, width: int, height: int, flags: u32) -> Window fails str {
     try init_video()
     let ct = c.text(title) else { fail str("window title contains NUL byte") }
-    let raw = ksdl_create_window(&ct, width as i32, height as i32, flags) else {
+    let raw = ksdl_create_window(
+        &ct,
+        try side("the width", width),
+        try side("the height", height),
+        flags,
+    ) else {
         fail last_error()
     }
     return Window(raw: raw)
@@ -823,7 +852,10 @@ pub fn window_with(title: &str, width: int, height: int, flags: u32) -> Window f
 
 /// Creates an offscreen software-backed 2D `Renderer` of size `width x height` (ideal for headless tests and image generation).
 pub fn software_renderer(width: int, height: int) -> Renderer fails str {
-    let raw = ksdl_create_software_renderer(width as i32, height as i32) else {
+    let raw = ksdl_create_software_renderer(
+        try side("the width", width),
+        try side("the height", height),
+    ) else {
         fail last_error()
     }
     return Renderer(raw: raw)
@@ -837,40 +869,20 @@ pub fn audio_stream(
     dst_channels: int,
 ) -> AudioStream fails str {
     let raw = ksdl_create_audio_stream(
-        src_rate as i32,
-        src_channels as i32,
-        dst_rate as i32,
-        dst_channels as i32,
+        try in_range("the source rate", src_rate, 1, MOST_RATE),
+        try in_range("the number of source channels", src_channels, 1, 8),
+        try in_range("the target rate", dst_rate, 1, MOST_RATE),
+        try in_range("the number of target channels", dst_channels, 1, 8),
     ) else {
         fail last_error()
     }
-    return AudioStream(raw: raw)
+    return AudioStream(raw: raw, channels: dst_channels)
 }
 
 /// Polls the next queued SDL3 event without blocking, or returns `none` if the queue is empty.
 pub fn poll_event() -> Event? {
-    let mut raw = ksdl_event(
-        kind: 0i32,
-        raw_type: 0u32,
-        window_id: 0u32,
-        keycode: 0i32,
-        scancode: 0i32,
-        keymod: 0u16,
-        repeat: false,
-        button: 0i32,
-        clicks: 0i32,
-        x: 0.0f32,
-        y: 0.0f32,
-        dx: 0.0f32,
-        dy: 0.0f32,
-        w: 0i32,
-        h: 0i32,
-        device_id: 0u32,
-        axis: 0i32,
-        value: 0i32,
-        user_code: 0i32,
-        text: [0u8; 256],
-    )
+    assert(ksdl_is_main_thread(), "sdl events can only be read in the main function, not in a task")
+    let mut raw = no_event()
     if !ksdl_poll_event(&mut raw) {
         return none
     }
@@ -889,31 +901,10 @@ pub fn poll_events() -> [Event] {
 
 /// Waits up to `timeout_ms` milliseconds for an SDL3 event, returning `none` on timeout.
 pub fn wait_event(timeout_ms: int) -> Event? {
-    let mut raw = ksdl_event(
-        kind: 0i32,
-        raw_type: 0u32,
-        window_id: 0u32,
-        keycode: 0i32,
-        scancode: 0i32,
-        keymod: 0u16,
-        repeat: false,
-        button: 0i32,
-        clicks: 0i32,
-        x: 0.0f32,
-        y: 0.0f32,
-        dx: 0.0f32,
-        dy: 0.0f32,
-        w: 0i32,
-        h: 0i32,
-        device_id: 0u32,
-        axis: 0i32,
-        value: 0i32,
-        user_code: 0i32,
-        text: [0u8; 256],
-    )
-    if !ksdl_wait_event_timeout(timeout_ms as i32, &mut raw) {
-        return none
-    }
+    assert(ksdl_is_main_thread(), "sdl events can only be read in the main function, not in a task")
+    let mut raw = no_event()
+    let wait = timeout_ms.clamp(-1, i32.max as int) as i32
+    if !ksdl_wait_event_timeout(wait, &mut raw) { return none }
     return decode_event(&raw)
 }
 
@@ -926,7 +917,7 @@ pub fn push_quit() fails str {
 
 /// Pushes an `Event.User(code)` onto the SDL3 event queue.
 pub fn push_user_event(code: int) fails str {
-    if !ksdl_push_user_event(code as i32) {
+    if !ksdl_push_user_event(try small("the code", code)) {
         fail last_error()
     }
 }
@@ -948,11 +939,12 @@ pub fn mouse_state() -> MouseState {
 
 /// Returns `true` if the physical keyboard key with `scancode` is currently held down.
 pub fn is_scancode_down(scancode: int) -> bool {
-    return ksdl_is_scancode_down(scancode as i32)
+    return scancode >= 0 && scancode <= i32.max as int && ksdl_is_scancode_down(scancode as i32)
 }
 
 /// Returns the human-readable name for an SDL3 keycode.
 pub fn key_name(keycode: int) -> str {
+    if keycode < 0 || keycode > i32.max as int { return str("") }
     return c.read_text(ksdl_key_name(keycode as i32)) else str("")
 }
 
@@ -968,12 +960,12 @@ pub fn displays() -> [DisplayInfo] {
             height: 0i32,
             refresh_rate: 0.0f32,
             scale: 1.0f32,
-            name: [0u8; 128],
+            name: none,
         )
         if ksdl_display_info_at(i, &mut raw) {
             out.push(DisplayInfo(
                 id: raw.id,
-                name: fixed_cstr_128(&raw.name),
+                name: text_at(raw.name) else str(""),
                 width: raw.width as int,
                 height: raw.height as int,
                 refresh_rate: raw.refresh_rate,
@@ -1033,9 +1025,9 @@ pub fn clipboard_text() -> str fails str {
     let ptr = ksdl_get_clipboard_text() else {
         fail last_error()
     }
-    let text = c.read_text(ptr) else str("")
+    let text = c.read_text(ptr)
     ksdl_free_str(ptr)
-    return text
+    return text else { fail str("the text in the clipboard isn't valid UTF-8") }
 }
 
 /// Shows the OS mouse cursor.
@@ -1084,7 +1076,7 @@ pub fn ticks_ns() -> u64 {
 
 /// Sleeps for `ms` milliseconds.
 pub fn delay_ms(ms: u32) {
-    ksdl_delay_ms(ms)
+    clock.sleep_ms(ms as int)
 }
 
 fn last_error() -> str {
@@ -1092,24 +1084,60 @@ fn last_error() -> str {
     return msg.is_empty() ? str("SDL3 error") : msg
 }
 
-fn fixed_cstr_128(buf: &[u8; 128]) -> str {
-    let mut bytes: [u8] = []
-    let mut i = 0usize
-    while i < 128 && buf[i] != 0u8 {
-        bytes.push(buf[i])
-        i += 1
+const MOST_SIDE: int = 65536
+const MOST_RATE: int = 1000000
+
+/// C gets numbers of 32 bits, and a larger one would become another number there without a word.
+fn in_range(name: &str, value: int, least: int, most: int) -> i32 fails str {
+    if value < least || value > most {
+        fail f"{name} has to be between {least} and {most}, and it is {value}"
     }
-    return str.from_utf8(&bytes) else str("")
+    return value as i32
 }
 
-fn fixed_cstr_256(buf: &[u8; 256]) -> str {
-    let mut bytes: [u8] = []
-    let mut i = 0usize
-    while i < 256 && buf[i] != 0u8 {
-        bytes.push(buf[i])
-        i += 1
-    }
-    return str.from_utf8(&bytes) else str("")
+fn small(name: &str, value: int) -> i32 fails str {
+    return try in_range(name, value, i32.min as int, i32.max as int)
+}
+
+fn side(name: &str, value: int) -> i32 fails str { return try in_range(name, value, 1, MOST_SIDE) }
+
+const ZEROS: [f32; 1024] = [0.0; 1024]
+
+fn zeros(count: usize) -> [f32] {
+    let mut out: [f32] = []
+    out.reserve(count)
+    while out.len() < count { out.extend(ZEROS[..(count - out.len()).min(1024)]) }
+    return out
+}
+
+fn text_at(p: *u8?) -> str? {
+    let text = p else { return none }
+    return c.read_text(text)
+}
+
+fn no_event() -> ksdl_event {
+    return ksdl_event(
+        kind: 0i32,
+        raw_type: 0u32,
+        window_id: 0u32,
+        keycode: 0i32,
+        scancode: 0i32,
+        keymod: 0u16,
+        repeat: false,
+        button: 0i32,
+        clicks: 0i32,
+        x: 0.0f32,
+        y: 0.0f32,
+        dx: 0.0f32,
+        dy: 0.0f32,
+        w: 0i32,
+        h: 0i32,
+        device_id: 0u32,
+        axis: 0i32,
+        value: 0i32,
+        user_code: 0i32,
+        text: none,
+    )
 }
 
 fn decode_event(raw: &ksdl_event) -> Event {
@@ -1130,7 +1158,7 @@ fn decode_event(raw: &ksdl_event) -> Event {
                 mods: raw.keymod,
             )
         }
-        4i32 { Event.TextInput(text: fixed_cstr_256(&raw.text)) }
+        4i32 { Event.TextInput(text: text_at(raw.text) else str("")) }
         5i32 {
             Event.MouseMotion(
                 x: raw.x,
@@ -1177,7 +1205,11 @@ fn decode_event(raw: &ksdl_event) -> Event {
                 value: raw.value as int,
             )
         }
-        20i32 { Event.DropFile(window_id: raw.window_id, path: fixed_cstr_256(&raw.text)) }
+        20i32 {
+            // A path that isn't UTF-8 would lead to another file, or to none.
+            let path = text_at(raw.text) else { return Event.Other(raw_type: raw.raw_type) }
+            Event.DropFile(window_id: raw.window_id, path: path)
+        }
         21i32 { Event.User(code: raw.user_code as int) }
         _ { Event.Other(raw_type: raw.raw_type) }
     }

@@ -1,7 +1,18 @@
 import "sdl"
-import { BlendMode, Color, Rect, Surface, WIN_HIDDEN, WIN_METAL, WIN_RESIZABLE } from "sdl"
+import {
+    BlendMode,
+    Color,
+    Rect,
+    Renderer,
+    Surface,
+    Texture,
+    WIN_HIDDEN,
+    WIN_METAL,
+    WIN_RESIZABLE,
+} from "sdl"
 import "std/fs"
 import "std/path"
+import "std/sync"
 
 fn pixel_at(data: &[u8], w: int, x: int, y: int) -> Color {
     let idx = ((y * w + x) * 4) as usize
@@ -166,7 +177,10 @@ test "AudioStream resamples 22050Hz mono to 44100Hz stereo with gain control" {
         return
     }
     assert(stream.available_bytes() > 0)
-    let out = stream.read_f32(1024)
+    let out = stream.read_f32(1024) else err {
+        assert(false, f"read_f32 failed: {err}")
+        return
+    }
     // 100 mono samples at 22050Hz -> ~200 stereo frames -> ~400 f32 samples
     assert(out.len() >= 300)
     // Mid-stream sample should be ~0.4 (0.8 * 0.5 gain)
@@ -224,4 +238,172 @@ test "hidden SDL3 window, Metal layer, resize, title, and user/quit events" {
         }
     }
     assert(saw_user && saw_quit)
+}
+
+// What shouldn't work, and what goes away in another order than it came.
+
+fn only_texture() -> Texture fails str {
+    let ren = try sdl.software_renderer(16, 16)
+    return try ren.create_texture(4, 4)
+}
+
+fn only_renderer() -> Renderer fails str {
+    let win = try sdl.window_with("Gone", 32, 32, WIN_HIDDEN)
+    return try win.renderer_with("software")
+}
+
+fn check_order() fails str {
+    let pixels = [255u8; 64]
+    let mut tex = try only_texture()
+    try tex.update_rgba(&pixels)
+    let mut ren = try only_renderer()
+    let mut mine = try ren.create_texture(4, 4)
+    // Nothing of this may go away with `quit`, as long as it is in use.
+    sdl.quit()
+    try mine.update_rgba(&pixels)
+    ren.clear(Color.rgb(1u8, 2u8, 3u8))
+    try ren.draw_texture(&mine, Rect.new(0.0f32, 0.0f32, 4.0f32, 4.0f32))
+    let seen = try ren.read_rgba()
+    assert(seen.data[0] == 255u8 && seen.data[seen.data.len() - 4] == 1u8)
+    // A texture only works with its own renderer.
+    let mut said = str("nothing")
+    ren.draw_texture(&tex, Rect.new(0.0f32, 0.0f32, 4.0f32, 4.0f32)) else err { said = err }
+    assert(said.contains("renderer"), said)
+}
+
+test "textures, renderers and windows can go away in any order, and quit waits for them" {
+    for _ in 0..20 {
+        check_order() else err { assert(false, err) }
+        sdl.quit()
+    }
+    // After that, everything starts again.
+    let win = sdl.window_with("Again", 32, 32, WIN_HIDDEN) else err {
+        assert(false, err)
+        return
+    }
+    assert(win.title() == "Again")
+}
+
+fn surface_error(width: int, height: int) -> str {
+    let _ = Surface.new(width, height) else err { return err }
+    return str("nothing")
+}
+
+fn renderer_error(width: int, height: int) -> str {
+    let _ = sdl.software_renderer(width, height) else err { return err }
+    return str("nothing")
+}
+
+fn window_error(width: int, height: int) -> str {
+    let _ = sdl.window_with("x", width, height, WIN_HIDDEN) else err { return err }
+    return str("nothing")
+}
+
+fn pixels_error(width: int, height: int, pixels: &[u8]) -> str {
+    let _ = Surface.from_rgba(width, height, pixels) else err { return err }
+    return str("nothing")
+}
+
+test "sizes that are too small, too large or don't fit the pixels are errors" {
+    // 4294967298 would be 2 in 32 bits.
+    for wrong in [0, -1, 65537, 4294967298, int.max] {
+        for said in &[
+            surface_error(wrong, 2),
+            surface_error(2, wrong),
+            renderer_error(wrong, 2),
+            window_error(2, wrong),
+        ] { assert(said.contains("has to be between 1 and 65536"), said) }
+    }
+    assert(pixels_error(2, 2, &[0u8; 15]).contains("expected 16 RGBA bytes"))
+    assert(pixels_error(4294967298, 2, &[0u8; 16]).contains("the width has to be"))
+    assert(pixels_error(2, 2, &[0u8; 16]) == "nothing")
+
+    let ren = sdl.software_renderer(8, 8) else err {
+        assert(false, err)
+        return
+    }
+    let mut tex = ren.create_texture(4, 4) else err {
+        assert(false, err)
+        return
+    }
+    // The fields are only there to be read.
+    tex.width = 1000
+    let mut said = str("nothing")
+    tex.update_rgba(&[0u8; 16000]) else err { said = err }
+    assert(said.contains("exactly width * height * 4"), said)
+    tex.update_rgba(&[0u8; 64]) else err { assert(false, err) }
+}
+
+fn see_through() -> Color { return Color.rgba(200u8, 100u8, 50u8, 128u8) }
+
+test "drawing far outside, and with impossible numbers" {
+    let mut ren = sdl.software_renderer(16, 16) else err {
+        assert(false, err)
+        return
+    }
+    let mut tex = ren.create_texture(4, 4) else err {
+        assert(false, err)
+        return
+    }
+    tex.update_rgba(&[9u8; 64]) else err { assert(false, err) }
+    let numbers = [
+        f32.nan,
+        f32.inf,
+        -f32.inf,
+        1.0e30f32,
+        -1.0e30f32,
+        2147483648.0f32,
+        -5.0f32,
+        0.0f32,
+        3.5f32,
+    ]
+    for mode in &[BlendMode.None, BlendMode.Alpha] {
+        ren.set_blend_mode(mode.copy())
+        for x in numbers {
+            for w in numbers {
+                let rect = Rect.new(x, w, w, x)
+                ren.fill_rect(rect, see_through())
+                ren.draw_rect(Rect.new(x, x, w, w), see_through())
+                ren.draw_line(x, w, w, x, see_through())
+                ren.draw_point(x, w, see_through())
+                ren.draw_texture(&tex, Rect.new(x, 0.0f32, w, 4.0f32)) else _ {}
+                ren.draw_texture_ex(
+                    &tex,
+                    Rect.new(0.0f32, 0.0f32, 4.0f32, 4.0f32),
+                    Rect.new(x, 1.0f32, 8.0f32, 8.0f32),
+                    w as float,
+                    true,
+                    false,
+                ) else _ {}
+            }
+        }
+    }
+    let seen = ren.read_rgba() else err {
+        assert(false, err)
+        return
+    }
+    assert(seen.data.len() == 1024)
+}
+
+test "windows only work in the main function, and audio streams in each task" {
+    let task = sync.spawn(|| {
+        let said = window_error(8, 8)
+        assert(said.contains("only work in the main function"), said)
+        let mut stream = sdl.audio_stream(8000, 2, 8000, 2) else err {
+            assert(false, err)
+            return
+        }
+        stream.push_f32(&[0.25f32; 8]) else err { assert(false, err) }
+        stream.flush() else err { assert(false, err) }
+        // Whole frames only.
+        let first = stream.read_f32(3) else _ { [] }
+        let rest = stream.read_f32(int.max) else _ { [] }
+        assert(first.len() == 2 && rest.len() == 6)
+        assert((stream.read_f32(-1) else _ { [1.0f32] }).is_empty())
+        // Half a frame.
+        let mut wrong = str("nothing")
+        stream.push_f32(&[0.25f32; 3]) else err { wrong = err }
+        assert(wrong != "nothing")
+    })
+    task.wait()
 }
