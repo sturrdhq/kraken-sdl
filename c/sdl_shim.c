@@ -84,8 +84,6 @@ static bool is_main_thread(void) {
     return SDL_SetError("windows only work in the main function, not in a task");
 }
 
-#define MOST_PIXELS 100000000.0f
-
 static uint32_t g_user_event_type = 0;
 
 bool ksdl_init_video(void) {
@@ -459,25 +457,91 @@ bool ksdl_renderer_present(ksdl_renderer *ren) {
     return SDL_RenderPresent(ren->raw);
 }
 
+/* The software renderer turns each number into a whole one and adds the viewport to it, without a check. So nothing larger than this
+ * gets there. What lies further out can't be seen: a viewport starts at most MOST_OFFSET away, and a target has 65536 pixels at most. */
+#define MOST_OFFSET 1000000
+#define MOST_PLACE 4000000.0f
+
+static bool are_numbers(float a, float b, float c, float d) {
+    if (isfinite(a) && isfinite(b) && isfinite(c) && isfinite(d)) return true;
+    return SDL_SetError("a place or a size isn't a number");
+}
+
+/* Something that isn't a number isn't near. */
+static bool is_near(float a) {
+    return fabsf(a) <= MOST_PLACE;
+}
+
+static bool are_near(float a, float b, float c, float d) {
+    return is_near(a) && is_near(b) && is_near(c) && is_near(d);
+}
+
+static float nearest(double a) {
+    return (float)SDL_clamp(a, (double)-MOST_PLACE, (double)MOST_PLACE);
+}
+
+/* Moves the sides that are too far out. They can't be seen, and what can be seen stays where it is. */
+static bool bring_nearer(const ksdl_renderer *ren, SDL_FRect *r) {
+    if (!are_numbers(r->x, r->y, r->w, r->h)) return false;
+    if (!ren->is_software) return true;
+    float right = nearest((double)r->x + r->w), bottom = nearest((double)r->y + r->h);
+    r->x = nearest(r->x);
+    r->y = nearest(r->y);
+    r->w = right - r->x;
+    r->h = bottom - r->y;
+    return true;
+}
+
 bool ksdl_renderer_fill_rect(ksdl_renderer *ren, float x, float y, float w, float h) {
     SDL_FRect r = {x, y, w, h};
+    if (!are_near(x, y, w, h) && !bring_nearer(ren, &r)) return false;
     return SDL_RenderFillRect(ren->raw, &r);
 }
 
 bool ksdl_renderer_draw_rect(ksdl_renderer *ren, float x, float y, float w, float h) {
     SDL_FRect r = {x, y, w, h};
+    if (!are_near(x, y, w, h) && !bring_nearer(ren, &r)) return false;
     return SDL_RenderRect(ren->raw, &r);
 }
 
+/* Cuts the line from `from` to `from + by` at MOST_PLACE, in one direction. `start` and `end` say which part of it is left. */
+static bool cut_line(double from, double by, double *start, double *end) {
+    if (by == 0.0) return from >= (double)-MOST_PLACE && from <= (double)MOST_PLACE;
+    double one = ((double)-MOST_PLACE - from) / by, other = ((double)MOST_PLACE - from) / by;
+    *start = SDL_max(*start, SDL_min(one, other));
+    *end = SDL_min(*end, SDL_max(one, other));
+    return *start <= *end;
+}
+
 bool ksdl_renderer_draw_line(ksdl_renderer *ren, float x1, float y1, float x2, float y2) {
+    if (are_near(x1, y1, x2, y2)) return SDL_RenderLine(ren->raw, x1, y1, x2, y2);
+    if (!are_numbers(x1, y1, x2, y2)) return false;
+    if (ren->is_software) {
+        double x = x1, y = y1, by_x = (double)x2 - x, by_y = (double)y2 - y, start = 0.0, end = 1.0;
+        if (!cut_line(x, by_x, &start, &end) || !cut_line(y, by_y, &start, &end)) return true;
+        x1 = nearest(x + start * by_x);
+        y1 = nearest(y + start * by_y);
+        x2 = nearest(x + end * by_x);
+        y2 = nearest(y + end * by_y);
+    }
     return SDL_RenderLine(ren->raw, x1, y1, x2, y2);
 }
 
 bool ksdl_renderer_draw_point(ksdl_renderer *ren, float x, float y) {
+    if (!is_near(x) || !is_near(y)) {
+        if (!are_numbers(x, y, 0.0f, 0.0f)) return false;
+        if (ren->is_software) return true;
+    }
     return SDL_RenderPoint(ren->raw, x, y);
 }
 
+static bool is_area(int32_t x, int32_t y, int32_t w, int32_t h) {
+    if (x >= -MOST_OFFSET && x <= MOST_OFFSET && y >= -MOST_OFFSET && y <= MOST_OFFSET && w >= 0 && w <= MOST_OFFSET && h >= 0 && h <= MOST_OFFSET) return true;
+    return SDL_SetError("a viewport or a clip starts at most 1000000 pixels away, and its width and height are between 0 and 1000000");
+}
+
 bool ksdl_renderer_set_viewport(ksdl_renderer *ren, int32_t x, int32_t y, int32_t w, int32_t h) {
+    if (!is_area(x, y, w, h)) return false;
     SDL_Rect r = {x, y, w, h};
     return SDL_SetRenderViewport(ren->raw, &r);
 }
@@ -487,6 +551,7 @@ bool ksdl_renderer_reset_viewport(ksdl_renderer *ren) {
 }
 
 bool ksdl_renderer_set_clip(ksdl_renderer *ren, int32_t x, int32_t y, int32_t w, int32_t h) {
+    if (!is_area(x, y, w, h)) return false;
     SDL_Rect r = {x, y, w, h};
     return SDL_SetRenderClipRect(ren->raw, &r);
 }
@@ -556,21 +621,53 @@ bool ksdl_texture_set_color_mod(ksdl_texture *tex, uint8_t r, uint8_t g, uint8_t
     return SDL_SetTextureColorMod(tex->raw, r, g, b);
 }
 
-/* The software renderer goes through each column of the target, also of the part that is outside. And if it turns a texture, it first
- * makes a picture as large as the target. Without these limits, one wrong number takes minutes, or all the memory. */
-static bool can_draw(const ksdl_renderer *ren, float x, float y, float w, float h, bool is_turned) {
-    if (!isfinite(x) || !isfinite(y) || !isfinite(w) || !isfinite(h)) return SDL_SetError("the place for the texture isn't a number");
-    if (!ren->is_software) return true;
-    if (fabsf(w) > 1000000.0f || fabsf(h) > 1000000.0f || (is_turned && fabsf(w) * fabsf(h) > MOST_PIXELS)) {
-        return SDL_SetError("the place for the texture is too large for the software renderer");
+/* If a texture is turned, or larger than its size and partly outside, the software renderer first makes a picture of all of it, also of
+ * what nobody sees. One wrong number would take all the memory. So from CUT_PIXELS on, only the part that can be seen is drawn, and with
+ * more than MOST_PIXELS even then, it's an error. */
+#define CUT_PIXELS 16777216.0
+#define MOST_PIXELS 67108864.0
+
+static bool is_too_large(void) {
+    return SDL_SetError("the place for the texture is too large for the software renderer");
+}
+
+/* Keeps the whole pixels of the texture that lie between `first` and `last`, and one more on each side, because they blend into each other. */
+static void keep_visible(float *from, float *from_size, float *to, float *to_size, double first, double last) {
+    double scale = (double)*to_size / *from_size;
+    double start = SDL_max(SDL_floor((first - *to) / scale) - 1.0, 0.0);
+    double end = SDL_min(SDL_ceil((last - *to) / scale) + 1.0, (double)*from_size);
+    *from += (float)start;
+    *from_size = (float)(end - start);
+    *to += (float)(start * scale);
+    *to_size = (float)((end - start) * scale);
+}
+
+static bool draw_flat(ksdl_renderer *ren, ksdl_texture *tex, SDL_FRect src, SDL_FRect dst) {
+    if (ren->is_software) {
+        SDL_FRect whole = {0.0f, 0.0f, (float)tex->width, (float)tex->height};
+        SDL_Rect view;
+        int width, height;
+        if (dst.w <= 0.0f || dst.h <= 0.0f || !is_near(dst.x) || !is_near(dst.y)) return true;
+        if (dst.w > MOST_PLACE || dst.h > MOST_PLACE) return is_too_large();
+        if ((double)dst.w * dst.h > CUT_PIXELS) {
+            /* Only a part that lies in the texture can be cut. SDL itself leaves out what doesn't. */
+            if (!SDL_GetRectIntersectionFloat(&src, &whole, &src) || src.w < 1.0f || src.h < 1.0f) return true;
+            if (!SDL_GetCurrentRenderOutputSize(ren->raw, &width, &height) || !SDL_GetRenderViewport(ren->raw, &view)) return false;
+            double left = -(double)view.x, top = -(double)view.y;
+            if (dst.x >= left + width || dst.y >= top + height || (double)dst.x + dst.w <= left || (double)dst.y + dst.h <= top) return true;
+            keep_visible(&src.x, &src.w, &dst.x, &dst.w, left, left + width);
+            keep_visible(&src.y, &src.h, &dst.y, &dst.h, top, top + height);
+            if ((double)dst.w * dst.h > MOST_PIXELS) return is_too_large();
+        }
     }
-    return true;
+    return SDL_RenderTexture(ren->raw, tex->raw, &src, &dst);
 }
 
 bool ksdl_texture_draw(ksdl_renderer *ren, ksdl_texture *tex, float dx, float dy, float dw, float dh) {
-    if (!can_draw(ren, dx, dy, dw, dh, false)) return false;
+    if (!are_numbers(dx, dy, dw, dh)) return false;
+    SDL_FRect src = {0.0f, 0.0f, (float)tex->width, (float)tex->height};
     SDL_FRect dst = {dx, dy, dw, dh};
-    return SDL_RenderTexture(ren->raw, tex->raw, NULL, &dst);
+    return draw_flat(ren, tex, src, dst);
 }
 
 bool ksdl_texture_draw_ex(
@@ -582,14 +679,23 @@ bool ksdl_texture_draw_ex(
     bool flip_h,
     bool flip_v
 ) {
-    if (!can_draw(ren, dx, dy, dw, dh, true)) return false;
+    if (!are_numbers(sx, sy, sw, sh) || !are_numbers(dx, dy, dw, dh)) return false;
+    if (!isfinite(angle_deg)) return SDL_SetError("the angle isn't a number");
     SDL_FRect src = {sx, sy, sw, sh};
     SDL_FRect dst = {dx, dy, dw, dh};
     SDL_FlipMode flip = SDL_FLIP_NONE;
     if (flip_h && flip_v) flip = (SDL_FlipMode)(SDL_FLIP_HORIZONTAL | SDL_FLIP_VERTICAL);
     else if (flip_h) flip = SDL_FLIP_HORIZONTAL;
     else if (flip_v) flip = SDL_FLIP_VERTICAL;
-    return SDL_RenderTextureRotated(ren->raw, tex->raw, &src, &dst, angle_deg, NULL, flip);
+    double angle = fmod(angle_deg, 360.0);
+    if (flip == SDL_FLIP_NONE && angle == 0.0) return draw_flat(ren, tex, src, dst);
+    if (ren->is_software) {
+        if (dw <= 0.0f || dh <= 0.0f || !is_near(dx) || !is_near(dy)) return true;
+        double radians = angle * (SDL_PI_D / 180.0), across = fabs(cos(radians)), along = fabs(sin(radians));
+        double width = (double)dw * across + (double)dh * along, height = (double)dw * along + (double)dh * across;
+        if (SDL_max(width * height, (double)dw * dh) > MOST_PIXELS) return is_too_large();
+    }
+    return SDL_RenderTextureRotated(ren->raw, tex->raw, &src, &dst, angle, NULL, flip);
 }
 
 ksdl_surface *ksdl_create_surface_rgba(int32_t w, int32_t h) {
@@ -611,8 +717,37 @@ ksdl_surface *ksdl_surface_from_rgba(int32_t w, int32_t h, const uint8_t *pixels
     return surf;
 }
 
+/* SDL takes the memory for the whole picture before it reads the pixels. A file of 54 bytes can say that it has billions of them. */
+static bool has_its_pixels(SDL_IOStream *file) {
+    uint8_t head[34];
+    Sint64 size = SDL_GetIOSize(file);
+    if (size < 0) return false;
+    size_t got = SDL_ReadIO(file, head, sizeof(head));
+    if (SDL_SeekIO(file, 0, SDL_IO_SEEK_SET) != 0) return false;
+    memset(head + got, 0, sizeof(head) - got);
+#define AT(i) ((uint32_t)head[i])
+    bool is_old = (AT(14) | AT(15) << 8 | AT(16) << 16 | AT(17) << 24) == 12;
+    if (got < (is_old ? 26 : 34)) return SDL_SetError("the file is too short for a BMP picture");
+    double width = is_old ? (double)(AT(18) | AT(19) << 8) : (double)(int32_t)(AT(18) | AT(19) << 8 | AT(20) << 16 | AT(21) << 24);
+    double height = is_old ? (double)(AT(20) | AT(21) << 8) : (double)(int32_t)(AT(22) | AT(23) << 8 | AT(24) << 16 | AT(25) << 24);
+    double bits = is_old ? (double)(AT(24) | AT(25) << 8) : (double)(AT(28) | AT(29) << 8);
+    uint32_t packing = is_old ? 0 : AT(30) | AT(31) << 8 | AT(32) << 16 | AT(33) << 24;
+#undef AT
+    if (height == -2147483648.0) return SDL_SetError("the height of the picture makes no sense");
+    double pixels = fabs(width) * fabs(height);
+    bool is_packed = packing == 1 || packing == 2;
+    if (is_packed ? pixels > MOST_PIXELS : pixels * bits / 8.0 > (double)size) return SDL_SetError("the file is too short for the size of its picture");
+    return true;
+}
+
 ksdl_surface *ksdl_surface_load_bmp(const char *path) {
-    return rgba_surface_of(SDL_LoadBMP(path));
+    SDL_IOStream *file = SDL_IOFromFile(path, "rb");
+    if (file == NULL) return NULL;
+    if (!has_its_pixels(file)) {
+        SDL_CloseIO(file);
+        return NULL;
+    }
+    return rgba_surface_of(SDL_LoadBMP_IO(file, true));
 }
 
 void ksdl_destroy_surface(ksdl_surface *surf) {
