@@ -2,12 +2,20 @@
 
 Full-featured SDL3 wrapper for Kraken — windows, HiDPI scaling, Metal surface handles, 2D hardware and software rendering, textures, CPU surfaces, typed events, keyboard/mouse/gamepad input, clipboard, displays, and real-time audio resampling streams.
 
+## Add to a project
+
+```sh
+kraken add github.com/sturrdhq/kraken-sdl
+```
+
+It contains C code, which Kraken can't check, so `kraken add` asks first.
+
 ## Prerequisites
 
 - **macOS (Homebrew):** `brew install sdl3`
 - **Linux:** `sudo apt install libsdl3-dev` (or distro equivalent)
 
-On Apple Silicon macOS with Homebrew, pass `CPATH=/opt/homebrew/include LIBRARY_PATH=/opt/homebrew/lib` when building or testing.
+On a Mac, Kraken finds the Homebrew package by itself.
 
 ## Quick start
 
@@ -35,9 +43,31 @@ fn main() fails str {
 }
 ```
 
-## Run tests and demo
+## Draw without a window
+
+```kraken
+import "sdl"
+import { Color, Rect } from "sdl"
+
+fn main() fails str {
+    let mut ren = try sdl.software_renderer(160, 100)
+    ren.clear(Color.rgb(6u8, 34u8, 43u8))
+    ren.fill_rect(Rect.new(20.0f32, 20.0f32, 60.0f32, 60.0f32), Color.rgb(255u8, 91u8, 58u8))
+    ren.fill_rect(Rect.new(90.0f32, 20.0f32, 50.0f32, 60.0f32), Color.rgb(255u8, 210u8, 63u8))
+    ren.present()
+    let px = try ren.read_rgba()
+    print(
+        f"kraken-sdl demo ok: SDL {sdl.version()} on {sdl.platform()} ({sdl.cpu_count()} cores, rendered {px.width}x{px.height})",
+    )
+}
+```
+
+## Run the tests
 
 ```sh
-CPATH=/opt/homebrew/include LIBRARY_PATH=/opt/homebrew/lib kraken test
-CPATH=/opt/homebrew/include LIBRARY_PATH=/opt/homebrew/lib kraken run
+kraken test
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
