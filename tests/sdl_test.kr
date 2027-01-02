@@ -189,11 +189,14 @@ test "AudioStream resamples 22050Hz mono to 44100Hz stereo with gain control" {
 }
 
 test "hidden SDL3 window, Metal layer, resize, title, and user/quit events" {
+    // Only a Mac has Metal. Everywhere else, asking for it is an error when the window opens.
+    let drivers = sdl.video_drivers()
+    let has_metal = drivers.contains("cocoa")
     let mut win = sdl.window_with(
         "Hidden Test",
         320,
         240,
-        WIN_HIDDEN | WIN_RESIZABLE | WIN_METAL,
+        WIN_HIDDEN | WIN_RESIZABLE | (has_metal ? WIN_METAL : 0u32),
     ) else err {
         assert(false, f"window_with failed: {err}")
         return
@@ -211,7 +214,7 @@ test "hidden SDL3 window, Metal layer, resize, title, and user/quit events" {
         return
     }
     assert(sz.width == 320 && sz.height == 240)
-    assert(win.has_metal_layer())
+    assert(win.has_metal_layer() == has_metal)
 
     // Push custom user event + quit event and verify typed decoding
     sdl.push_user_event(777) else err {
