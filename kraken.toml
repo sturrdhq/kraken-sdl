@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "Windows, drawing, input and sound with SDL3"
 license = "MIT"
 edition = "2026"
-kraken = "0.7"
+kraken = "0.9"
 
 [c]
 link = ["SDL3"]
